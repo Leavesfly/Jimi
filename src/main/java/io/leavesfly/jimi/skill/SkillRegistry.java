@@ -36,6 +36,14 @@ public class SkillRegistry {
      */
     private final SkillIndex index = new SkillIndex();
 
+    public SkillRegistry forProject(Path project) {
+        SkillRegistry copy = new SkillRegistry();
+        copy.skillLoader = skillLoader;
+        copy.initialize();
+        copy.loadProjectSkills(project.resolve(".jimi/skills"));
+        return copy;
+    }
+
     /**
      * 初始化加载全局Skills
      * 在Spring容器初始化时自动调用
@@ -481,7 +489,7 @@ public class SkillRegistry {
             }
             sb.append("\n");
         }
-        
+
         sb.append("</available_skills>");
 
         return sb.toString();

@@ -11,12 +11,12 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public class ToolCallMessage implements WireMessage {
-    
+
     /**
      * 工具调用对象
      */
     private ToolCall toolCall;
-    
+
     @Override
     public String getMessageType() {
         return "tool_call";

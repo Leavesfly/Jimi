@@ -92,7 +92,7 @@ public class WelcomeRenderer {
         String javaMajorVersion = javaVersion.split("\\.")[0];
 
         String banner = String.format("""
-                                
+                
                 ╭──────────────────────────────────────────────╮
                 │                                              │
                 │        🤖  J I M I  %-24s │
@@ -104,7 +104,7 @@ public class WelcomeRenderer {
                 │                                              │
                 │  Java %s | Type /help to start              │
                 ╰──────────────────────────────────────────────╯
-                                
+                
                 """, version, javaMajorVersion);
 
         AttributedStyle style = ColorMapper.createBoldStyle(theme.getBannerColor());

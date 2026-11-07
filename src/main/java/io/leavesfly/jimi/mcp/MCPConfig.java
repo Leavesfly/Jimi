@@ -36,7 +36,12 @@ public class MCPConfig {
         @JsonProperty("headers")
         private Map<String, String> headers;
 
-        public boolean isStdio() { return command != null && !command.isEmpty(); }
-        public boolean isHttp() { return url != null && !url.isEmpty(); }
+        public boolean isStdio() {
+            return command != null && !command.isEmpty();
+        }
+
+        public boolean isHttp() {
+            return url != null && !url.isEmpty();
+        }
     }
 }

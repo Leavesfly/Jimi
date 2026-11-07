@@ -1,19 +1,14 @@
 package io.leavesfly.jimi.team;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.leavesfly.jimi.core.JimiEngine;
+import io.leavesfly.jimi.core.SubEngineFactory;
 import io.leavesfly.jimi.core.agent.Agent;
 import io.leavesfly.jimi.core.agent.AgentSpec;
-import io.leavesfly.jimi.core.compaction.SimpleCompaction;
-import io.leavesfly.jimi.core.engine.AgentExecutor;
+import io.leavesfly.jimi.core.engine.Engine;
 import io.leavesfly.jimi.core.engine.JimiRuntime;
 import io.leavesfly.jimi.core.engine.context.Context;
-import io.leavesfly.jimi.core.engine.context.ContextManager;
 import io.leavesfly.jimi.llm.message.Message;
 import io.leavesfly.jimi.llm.message.MessageRole;
-import io.leavesfly.jimi.tool.ToolRegistry;
-import io.leavesfly.jimi.tool.ToolRegistryFactory;
-import io.leavesfly.jimi.wire.Wire;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,23 +45,20 @@ public class TeammateRunner {
     private SharedTaskList taskList;
     private TeamMessageBus messageBus;
 
-    @Autowired
-    private Wire wire;
-
     private final ObjectMapper objectMapper;
-    private final ToolRegistryFactory toolRegistryFactory;
-    private final ContextManager contextManager;
+
+    /**
+     * 子 Engine 的统一装配入口，与 SubAgent 路径共用
+     */
+    private final SubEngineFactory subEngineFactory;
 
     private static final int MAX_IDLE_RETRIES = 20;
     private static final Duration IDLE_WAIT = Duration.ofMillis(500);
 
     @Autowired
-    public TeammateRunner(ObjectMapper objectMapper,
-                          ToolRegistryFactory toolRegistryFactory,
-                          ContextManager contextManager) {
+    public TeammateRunner(ObjectMapper objectMapper, SubEngineFactory subEngineFactory) {
         this.objectMapper = objectMapper;
-        this.toolRegistryFactory = toolRegistryFactory;
-        this.contextManager = contextManager;
+        this.subEngineFactory = subEngineFactory;
     }
 
     /**
@@ -139,22 +131,7 @@ public class TeammateRunner {
             try {
                 historyFile = createTempHistoryFile();
                 Context subContext = new Context(historyFile, objectMapper);
-                ToolRegistry subToolRegistry = toolRegistryFactory.create(
-                        jimiRuntime.getBuiltinArgs(), jimiRuntime.getApproval(),
-                        agentSpec, jimiRuntime, null);
-
-                AgentExecutor executor = AgentExecutor.builder()
-                        .agent(agent)
-                        .runtime(jimiRuntime)
-                        .context(subContext)
-                        .wire(wire)
-                        .toolRegistry(subToolRegistry)
-                        .compaction(new SimpleCompaction())
-                        .contextManager(contextManager)
-                        .isSubagent(true)
-                        .build();
-
-                JimiEngine subEngine = JimiEngine.create(executor);
+                Engine subEngine = subEngineFactory.create(agent, agentSpec, subContext, jimiRuntime);
 
                 String prompt = buildTaskPrompt(task);
                 Path finalHistoryFile = historyFile;
@@ -178,7 +155,12 @@ public class TeammateRunner {
                             task.markFailed(error.getMessage());
                             return Mono.empty();
                         })
-                        .doFinally(signal -> cleanupTempHistoryFile(finalHistoryFile));
+                        // 子 Engine 的 Wire 订阅与临时历史文件都需随任务结束释放；
+                        // Teammate 会循环认领多个任务，不释放会逐任务累积泄漏。
+                        .doFinally(signal -> {
+                            subEngine.close();
+                            cleanupTempHistoryFile(finalHistoryFile);
+                        });
 
             } catch (Exception e) {
                 log.error("[Teammate {}] Failed to initialize task execution: {}", teammateId, e.getMessage());

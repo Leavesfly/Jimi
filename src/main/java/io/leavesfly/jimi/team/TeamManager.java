@@ -8,8 +8,8 @@ import io.leavesfly.jimi.core.engine.JimiRuntime;
 import io.leavesfly.jimi.core.engine.context.ContextManager;
 import io.leavesfly.jimi.tool.ToolRegistryFactory;
 import io.leavesfly.jimi.wire.Wire;
-import io.leavesfly.jimi.wire.message.SubagentStarting;
 import io.leavesfly.jimi.wire.message.SubagentCompleted;
+import io.leavesfly.jimi.wire.message.SubagentStarting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -50,7 +50,6 @@ public class TeamManager {
     private final ContextManager contextManager;
     private final ApplicationContext applicationContext;
 
-    @Autowired
     private Wire wire;
 
     private JimiRuntime jimiRuntime;
@@ -78,6 +77,7 @@ public class TeamManager {
      */
     public void setRuntimeParams(JimiRuntime jimiRuntime) {
         this.jimiRuntime = jimiRuntime;
+        this.wire = jimiRuntime.getWire();
     }
 
     /**
@@ -112,6 +112,7 @@ public class TeamManager {
 
         return loadAndStartTeammates(teamSpec.getTeammates(), maxConcurrency)
                 .timeout(timeout)
+                .doFinally(signal -> messageBus.close())
                 .then(Mono.defer(this::buildResult))
                 .doOnSuccess(result -> {
                     log.info("[Team {}] Execution completed: {}", teamId, result.isSuccess() ? "SUCCESS" : "WITH ERRORS");
@@ -157,6 +158,7 @@ public class TeamManager {
      */
     private Mono<Void> loadTeammate(TeammateSpec spec) {
         return Mono.defer(() -> {
+            AgentRegistry agentRegistry = jimiRuntime.getWorkspace() == null ? this.agentRegistry : jimiRuntime.getWorkspace().agents();
             Mono<Agent> agentMono = agentRegistry.loadAgent(spec.getAgentPath(), jimiRuntime);
             Mono<AgentSpec> agentSpecMono = agentRegistry.loadAgentSpec(spec.getAgentPath());
 
@@ -226,10 +228,17 @@ public class TeamManager {
 
     /**
      * 取消团队执行
+     * <p>
+     * 可能在 executeTeam 之前或失败后被取消链路调到，此时
+     * jimiRuntime / messageBus 尚未赋值，直接解引用会用 NPE 掩盖真正的取消原因
      */
     public void cancelTeam() {
         log.info("[Team {}] Cancelling team execution", teamId);
-        jimiRuntime.getSession().cancel();
-        messageBus.close();
+        if (jimiRuntime != null && jimiRuntime.getSession() != null) {
+            jimiRuntime.getSession().cancel();
+        }
+        if (messageBus != null) {
+            messageBus.close();
+        }
     }
 }

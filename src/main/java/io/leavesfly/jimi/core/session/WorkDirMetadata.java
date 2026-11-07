@@ -27,6 +27,9 @@ public class WorkDirMetadata {
     @JsonProperty("path")
     private String path;
 
+    @JsonProperty("workspace_id")
+    private String workspaceId;
+
     /**
      * 最后使用的会话 ID
      */
@@ -43,9 +46,10 @@ public class WorkDirMetadata {
     /**
      * 获取会话存储目录
      */
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public Path getSessionsDir() {
         // 使用工作目录路径的哈希值作为子目录名 在user.home统一管理
-        String dirHash = Integer.toHexString(path.hashCode());
+        String dirHash = workspaceId == null ? Integer.toHexString(path.hashCode()) : workspaceId;
         return Paths.get(System.getProperty("user.home"), ".jimi", "sessions", dirHash);
     }
 }

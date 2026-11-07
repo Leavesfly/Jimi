@@ -29,10 +29,14 @@ import java.util.stream.Stream;
 @Component
 public class TrajectoryReader {
 
-    /** 会话文件名模式：活动文件或压缩归档文件 */
+    /**
+     * 会话文件名模式：活动文件或压缩归档文件
+     */
     private static final Pattern SESSION_FILE_PATTERN = Pattern.compile(".*\\.jsonl(\\.\\d+)?$");
 
-    /** 单条消息纳入轨迹的文本上限，避免个别超长消息挤占分析窗口 */
+    /**
+     * 单条消息纳入轨迹的文本上限，避免个别超长消息挤占分析窗口
+     */
     private static final int MAX_MESSAGE_CHARS = 1200;
 
     private final ObjectMapper objectMapper;
@@ -45,8 +49,8 @@ public class TrajectoryReader {
     /**
      * 读取最近的执行轨迹
      *
-     * @param workDirPath  工作目录绝对路径
-     * @param maxMessages  最多纳入的消息条数
+     * @param workDirPath 工作目录绝对路径
+     * @param maxMessages 最多纳入的消息条数
      * @return 轨迹文本，无可用历史时返回空串
      */
     public String readRecent(String workDirPath, int maxMessages) {

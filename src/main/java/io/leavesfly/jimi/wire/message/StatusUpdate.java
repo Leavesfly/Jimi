@@ -13,12 +13,12 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StatusUpdate implements WireMessage {
-    
+
     /**
      * 状态信息
      */
     private Map<String, Object> status;
-    
+
     @Override
     public String getMessageType() {
         return "StatusUpdate";

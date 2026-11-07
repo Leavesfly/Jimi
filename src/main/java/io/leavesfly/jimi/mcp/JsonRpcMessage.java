@@ -25,20 +25,28 @@ public class JsonRpcMessage {
     @AllArgsConstructor
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class Request {
-        /** JSON-RPC协议版本，固定为"2.0"（@Builder.Default 防止 Lombok 构建时忽略字段初始值） */
+        /**
+         * JSON-RPC协议版本，固定为"2.0"（@Builder.Default 防止 Lombok 构建时忽略字段初始值）
+         */
         @Builder.Default
         @JsonProperty("jsonrpc")
         private String jsonrpc = "2.0";
-        
-        /** 请求ID，用于匹配响应 */
+
+        /**
+         * 请求ID，用于匹配响应
+         */
         @JsonProperty("id")
         private Object id;
-        
-        /** 调用方法名，如"initialize"、"tools/list"、"tools/call" */
+
+        /**
+         * 调用方法名，如"initialize"、"tools/list"、"tools/call"
+         */
         @JsonProperty("method")
         private String method;
-        
-        /** 方法参数 */
+
+        /**
+         * 方法参数
+         */
         @JsonProperty("params")
         private Map<String, Object> params;
     }
@@ -53,20 +61,28 @@ public class JsonRpcMessage {
     @AllArgsConstructor
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class Response {
-        /** JSON-RPC协议版本（@Builder.Default 防止 Lombok 构建时忽略字段初始值） */
+        /**
+         * JSON-RPC协议版本（@Builder.Default 防止 Lombok 构建时忽略字段初始值）
+         */
         @Builder.Default
         @JsonProperty("jsonrpc")
         private String jsonrpc = "2.0";
-        
-        /** 响应ID，与请求ID对应 */
+
+        /**
+         * 响应ID，与请求ID对应
+         */
         @JsonProperty("id")
         private Object id;
-        
-        /** 成功时返回的结果数据 */
+
+        /**
+         * 成功时返回的结果数据
+         */
         @JsonProperty("result")
         private Map<String, Object> result;
-        
-        /** 失败时返回的错误信息 */
+
+        /**
+         * 失败时返回的错误信息
+         */
         @JsonProperty("error")
         private Error error;
     }
@@ -80,15 +96,21 @@ public class JsonRpcMessage {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Error {
-        /** 错误码 */
+        /**
+         * 错误码
+         */
         @JsonProperty("code")
         private int code;
-        
-        /** 错误描述信息 */
+
+        /**
+         * 错误描述信息
+         */
         @JsonProperty("message")
         private String message;
-        
-        /** 附加错误数据（可选） */
+
+        /**
+         * 附加错误数据（可选）
+         */
         @JsonProperty("data")
         private Object data;
     }

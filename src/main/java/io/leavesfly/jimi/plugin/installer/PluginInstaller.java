@@ -1,5 +1,6 @@
 package io.leavesfly.jimi.plugin.installer;
 
+import io.leavesfly.jimi.common.ArchiveInstaller;
 import io.leavesfly.jimi.plugin.PluginLoader;
 import io.leavesfly.jimi.plugin.spec.PluginScope;
 import io.leavesfly.jimi.plugin.spec.PluginSpec;
@@ -43,7 +44,9 @@ import java.util.stream.Stream;
 @Service
 public class PluginInstaller {
 
-    /** GitHub 归档下载地址模板：{@code owner / repo / branch} */
+    /**
+     * GitHub 归档下载地址模板：{@code owner / repo / branch}
+     */
     private static final String GITHUB_ARCHIVE_TEMPLATE =
             "https://github.com/%s/%s/archive/refs/heads/%s.zip";
 
@@ -55,10 +58,14 @@ public class PluginInstaller {
      */
     private static final String[] DEFAULT_GITHUB_BRANCHES = {"main", "master"};
 
-    /** 插件清单文件名 */
+    /**
+     * 插件清单文件名
+     */
     private static final String PLUGIN_YAML = "plugin.yaml";
 
-    /** 临时目录前缀 */
+    /**
+     * 临时目录前缀
+     */
     private static final String TEMP_DIR_PREFIX = "jimi-plugin-install-";
 
     @Autowired
@@ -271,9 +278,9 @@ public class PluginInstaller {
      * 供上层（如 {@link #installFromGitHub}）基于状态码做分支 fallback；其他 IO 错误仍
      * 包装为 {@link RuntimeException}。
      *
-     * @param archiveUrl   ZIP 下载地址
-     * @param sourceLabel  记录到结果中的来源标签
-     * @param subPath      可选的 ZIP 内部子路径（GitHub 仓库内指定子目录时用）
+     * @param archiveUrl  ZIP 下载地址
+     * @param sourceLabel 记录到结果中的来源标签
+     * @param subPath     可选的 ZIP 内部子路径（GitHub 仓库内指定子目录时用）
      * @return 安装结果
      * @throws ArchiveInstaller.HttpStatusException 下载阶段返回非 2xx 响应时（原样透出）
      */
@@ -408,7 +415,9 @@ public class PluginInstaller {
         return new PluginInstallResult(finalSpec, target, sourceLabel);
     }
 
-    /** 删除目录，失败仅记 warn，不抛出——用于清理步骤。 */
+    /**
+     * 删除目录，失败仅记 warn，不抛出——用于清理步骤。
+     */
     private void safeDeleteQuietly(Path dir) {
         if (dir == null || !Files.exists(dir)) {
             return;
@@ -466,7 +475,9 @@ public class PluginInstaller {
         }
     }
 
-    /** 创建临时目录（失败时抛 RuntimeException，避免 checked 泄漏） */
+    /**
+     * 创建临时目录（失败时抛 RuntimeException，避免 checked 泄漏）
+     */
     private Path createTempDir() {
         try {
             return Files.createTempDirectory(TEMP_DIR_PREFIX);
@@ -475,7 +486,9 @@ public class PluginInstaller {
         }
     }
 
-    /** 安全删除目录：任何异常仅记日志，不抛出 */
+    /**
+     * 安全删除目录：任何异常仅记日志，不抛出
+     */
     private void safeDelete(Path dir) {
         try {
             archiveInstaller.deleteDirectory(dir);

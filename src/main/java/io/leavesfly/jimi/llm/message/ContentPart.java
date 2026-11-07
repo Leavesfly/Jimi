@@ -8,16 +8,16 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  * 消息内容可以包含多种类型的部分
  */
 @JsonTypeInfo(
-    use = JsonTypeInfo.Id.NAME,
-    include = JsonTypeInfo.As.PROPERTY,
-    property = "type"
+        use = JsonTypeInfo.Id.NAME,
+        include = JsonTypeInfo.As.PROPERTY,
+        property = "type"
 )
 @JsonSubTypes({
-    @JsonSubTypes.Type(value = TextPart.class, name = "text"),
-    @JsonSubTypes.Type(value = ImagePart.class, name = "image")
+        @JsonSubTypes.Type(value = TextPart.class, name = "text"),
+        @JsonSubTypes.Type(value = ImagePart.class, name = "image")
 })
 public abstract class ContentPart {
-    
+
     /**
      * 获取内容类型
      */

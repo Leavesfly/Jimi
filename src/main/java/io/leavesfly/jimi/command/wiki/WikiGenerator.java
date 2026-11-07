@@ -40,9 +40,9 @@ public class WikiGenerator {
 
     // 文档缓存（用于避免短时间内重复生成）
     private final Map<String, CachedDocument> documentCache = new ConcurrentHashMap<>();
-    
+
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
-    
+
     /**
      * 生成完整 Wiki 文档系统
      * <p>
@@ -58,40 +58,40 @@ public class WikiGenerator {
         return CompletableFuture.supplyAsync(() -> {
             GenerationResult result = new GenerationResult();
             result.startTime = System.currentTimeMillis();
-            
+
             try {
                 log.info("Starting wiki generation via Agent engine: {}", wikiPath);
-                
+
                 // 确保 Wiki 目录存在
                 Files.createDirectories(wikiPath);
-                
+
                 // 构建提示词，完全交给 Agent 引擎自主完成
                 String prompt = buildWikiGenerationPrompt(wikiPath, workDir);
-                
+
                 // 执行：通过 EngineClient 驱动 Agent 引擎自主分析代码、规划文档、生成并写入文件
                 engineClient.runCommand(prompt).block();
-                
+
                 // 统计生成结果
                 countGeneratedDocuments(wikiPath, result);
-                
+
                 result.endTime = System.currentTimeMillis();
                 result.success = true;
-                
+
                 log.info("Wiki generation completed in {} ms, {} documents generated",
                         result.getDuration(), result.generatedDocs);
-                
+
             } catch (Exception e) {
                 log.error("Wiki generation failed", e);
                 result.success = false;
                 result.errorMessage = e.getMessage();
                 result.endTime = System.currentTimeMillis();
             }
-            
+
             return result;
-            
+
         }, executor);
     }
-    
+
     /**
      * 构建 Wiki 生成的完整提示词
      * <p>
@@ -104,7 +104,7 @@ public class WikiGenerator {
     private String buildWikiGenerationPrompt(Path wikiPath, String workDir) {
         LocalDateTime now = LocalDateTime.now();
         String dateStr = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        
+
         String wikiAbsPath = wikiPath.toAbsolutePath().toString();
         StringBuilder prompt = new StringBuilder();
 
@@ -125,7 +125,7 @@ public class WikiGenerator {
         prompt.append("2. `pom.xml` / `build.gradle` / `package.json` — 技术栈、关键依赖、构建方式\n");
         prompt.append("3. 顶层目录结构 — 识别模块划分（src、resources、docs、scripts 等）\n");
         prompt.append("4. 入口类 / 主启动文件 — 了解程序启动方式和整体骨架\n\n");
-        
+
         // ── Step 2：深度阅读
         prompt.append("## Step 2：核心代码深度阅读（深度优先）\n\n");
         prompt.append("针对每个关键模块，逐一深入阅读以下内容：\n\n");
@@ -155,7 +155,7 @@ public class WikiGenerator {
         prompt.append("## Step 4：逐篇生成文档并写入文件\n\n");
         prompt.append(String.format(
                 "按计划逐一生成每篇文档，写完一篇立即用 WriteFile 工具写入 `%s` 对应路径，"
-                + "不要在对话中直接输出文档全文。\n", wikiAbsPath));
+                        + "不要在对话中直接输出文档全文。\n", wikiAbsPath));
         prompt.append("每篇写完后更新 TodoList 状态为已完成。\n\n");
         prompt.append("---\n\n");
 
@@ -189,11 +189,11 @@ public class WikiGenerator {
         prompt.append("- 若发现代码中有 TODO / FIXME / HACK 注释，在开发者指南中单独说明已知问题\n");
         prompt.append(String.format(
                 "- 全部文档写完后，输出一行摘要：共生成 N 个文档，位于 `%s`\n", wikiAbsPath));
-        
+
         return prompt.toString();
     }
 
-    
+
     /**
      * 统计 Agent 生成的文档数量
      */
@@ -215,7 +215,7 @@ public class WikiGenerator {
             log.warn("Failed to count generated documents", e);
         }
     }
-    
+
     /**
      * 清除缓存
      */
@@ -223,7 +223,7 @@ public class WikiGenerator {
         documentCache.clear();
         log.info("Document cache cleared");
     }
-    
+
     /**
      * 关闭生成器
      */
@@ -231,7 +231,7 @@ public class WikiGenerator {
         executor.shutdown();
         log.info("WikiGenerator shutdown");
     }
-    
+
     /**
      * 缓存文档（内部数据结构）
      */
@@ -241,7 +241,7 @@ public class WikiGenerator {
         private String content;
         private long timestamp;
     }
-    
+
     /**
      * 生成结果
      */
@@ -253,7 +253,7 @@ public class WikiGenerator {
         private int cachedDocs;
         private long startTime;
         private long endTime;
-        
+
         public long getDuration() {
             return endTime - startTime;
         }

@@ -3,61 +3,59 @@ package io.leavesfly.jimi.tool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.leavesfly.jimi.tool.core.file.StrReplaceFile;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * StrReplaceFile 工具 Schema 测试
- * 验证生成的 Schema 是否正确处理嵌套对象
+ * <p>
+ * 同时守住 {@link ToolRegistry#getToolSchemas(java.util.List)} 到
+ * {@link ToolSchemaGenerator} 的委托链路：Schema 生成从注册表里拆出去之后，
+ * 若委托没接好，工具描述会整体失效，而这不会抛任何异常。
  */
-public class StrReplaceFileSchemaTest {
-    
-    public static void main(String[] args) throws Exception {
-        System.out.println("=".repeat(80));
-        System.out.println("StrReplaceFile 工具 Schema 测试");
-        System.out.println("=".repeat(80));
-        System.out.println();
-        
-        ObjectMapper objectMapper = new ObjectMapper();
-        ToolRegistry registry = new ToolRegistry(objectMapper);
-        
-        // 注册 StrReplaceFile 工具
-        StrReplaceFile tool = new StrReplaceFile();
-        registry.register(tool);
-        
-        // 获取 JSON Schema
+class StrReplaceFileSchemaTest {
+
+    @Test
+    void registryShouldExposeStrReplaceFileSchemaThroughGenerator() {
+        ToolRegistry registry = new ToolRegistry(new ObjectMapper());
+        registry.register(new StrReplaceFile());
+
         JsonNode schema = registry.getToolSchemas(null).get(0);
-        
-        System.out.println("生成的 StrReplaceFile Schema:");
-        System.out.println("=".repeat(80));
-        
-        // 美化输出
-        String prettyJson = objectMapper.writerWithDefaultPrettyPrinter()
-            .writeValueAsString(schema);
-        System.out.println(prettyJson);
-        
-        System.out.println();
-        System.out.println("=".repeat(80));
-        System.out.println("验证要点:");
-        System.out.println("  ✓ edits 字段的 type 应该是 'array'");
-        System.out.println("  ✓ edits.items 应该是一个 object，而不是 string");
-        System.out.println("  ✓ edits.items.properties 应该包含 old, newText, replaceAll");
-        System.out.println("  ✓ edits.items.required 应该只包含 'old'");
-        System.out.println("=".repeat(80));
-        
-        // 验证关键结构
-        JsonNode editsField = schema.at("/function/parameters/properties/edits");
-        System.out.println();
-        System.out.println("验证结果:");
-        System.out.println("  edits.type = " + editsField.get("type").asText());
-        System.out.println("  edits.items.type = " + editsField.at("/items/type").asText());
-        
-        if (editsField.at("/items/properties").has("old")) {
-            System.out.println("  ✓ edits.items.properties 包含 'old' 字段");
+
+        assertEquals("function", schema.get("type").asText());
+        assertEquals("StrReplaceFile", schema.at("/function/name").asText());
+
+        JsonNode properties = schema.at("/function/parameters/properties");
+        assertNotNull(properties, "参数 schema 不应为空——为空说明委托链路断了");
+        assertEquals("string", properties.at("/path/type").asText());
+        assertEquals("string", properties.at("/old_str/type").asText());
+        assertEquals("string", properties.at("/new_str/type").asText());
+
+        assertTrue(properties.at("/path/description").asText().length() > 0,
+                "@JsonPropertyDescription 应被带入 schema，否则模型缺少填参依据");
+    }
+
+    @Test
+    void requiredShouldExcludeFieldsWithBuilderDefault() {
+        ToolRegistry registry = new ToolRegistry(new ObjectMapper());
+        registry.register(new StrReplaceFile());
+
+        JsonNode required = registry.getToolSchemas(null).get(0)
+                .at("/function/parameters/required");
+
+        assertTrue(contains(required, "path"), "path 无默认值，应为必填");
+        assertTrue(contains(required, "old_str"), "old_str 无默认值，应为必填");
+    }
+
+    private boolean contains(JsonNode arrayNode, String value) {
+        for (JsonNode node : arrayNode) {
+            if (value.equals(node.asText())) {
+                return true;
+            }
         }
-        if (editsField.at("/items/properties").has("newText")) {
-            System.out.println("  ✓ edits.items.properties 包含 'newText' 字段");
-        }
-        if (editsField.at("/items/properties").has("replaceAll")) {
-            System.out.println("  ✓ edits.items.properties 包含 'replaceAll' 字段");
-        }
+        return false;
     }
 }

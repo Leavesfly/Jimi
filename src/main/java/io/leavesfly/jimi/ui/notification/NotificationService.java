@@ -11,44 +11,44 @@ import java.util.concurrent.TimeUnit;
 /**
  * 系统通知服务
  * 提供桌面通知、终端提示音等多种通知方式
- * 
+ *
  * @author Jimi
  */
 @Slf4j
 @Service
 public class NotificationService {
-    
+
     private static final String OS_NAME = System.getProperty("os.name", "").toLowerCase();
     private static final boolean IS_MAC = OS_NAME.contains("mac");
     private static final boolean IS_LINUX = OS_NAME.contains("linux");
     private static final boolean IS_WINDOWS = OS_NAME.contains("windows");
-    
+
     /**
      * 发送通知
-     * 
-     * @param title 通知标题
+     *
+     * @param title   通知标题
      * @param message 通知内容
-     * @param type 通知类型
-     * @param config Shell UI 配置
+     * @param type    通知类型
+     * @param config  Shell UI 配置
      */
     public void notify(String title, String message, NotificationType type, ShellUIConfig config) {
         if (config == null) {
             log.debug("ShellUIConfig is null, skipping notification");
             return;
         }
-        
+
         // 桌面通知
         if (config.isEnableDesktopNotification()) {
             sendDesktopNotification(title, message, type);
         }
-        
+
         // 提示音已在 ShellUI 中处理（Bell 字符）
     }
-    
+
     /**
      * 发送桌面通知
      */
-    private void sendDesktopNotification(String title, String message, NotificationType type) {
+    public void sendDesktopNotification(String title, String message, NotificationType type) {
         try {
             if (IS_MAC) {
                 sendMacNotification(title, message, type);
@@ -63,7 +63,7 @@ public class NotificationService {
             log.debug("Failed to send desktop notification: {}", e.getMessage());
         }
     }
-    
+
     /**
      * macOS 通知（使用 osascript）
      */
@@ -71,18 +71,18 @@ public class NotificationService {
         try {
             String icon = type.getIcon();
             String fullTitle = icon + " Jimi: " + title;
-            
+
             // 使用 osascript 发送通知
             String script = String.format(
-                "display notification \"%s\" with title \"%s\" sound name \"default\"",
-                escapeAppleScript(message),
-                escapeAppleScript(fullTitle)
+                    "display notification \"%s\" with title \"%s\" sound name \"default\"",
+                    escapeAppleScript(message),
+                    escapeAppleScript(fullTitle)
             );
-            
+
             ProcessBuilder pb = new ProcessBuilder("osascript", "-e", script);
             pb.redirectErrorStream(true);
             Process process = pb.start();
-            
+
             boolean finished = process.waitFor(5, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
@@ -100,7 +100,7 @@ public class NotificationService {
             log.debug("Failed to send macOS notification: {}", e.getMessage());
         }
     }
-    
+
     /**
      * Linux 通知（使用 notify-send）
      */
@@ -108,36 +108,36 @@ public class NotificationService {
         try {
             String icon = type.getIcon();
             String fullTitle = icon + " Jimi: " + title;
-            
+
             // 根据类型选择紧急程度
             String urgency = switch (type) {
                 case ERROR -> "critical";
                 case WARNING, TRIGGER -> "normal";
                 default -> "low";
             };
-            
+
             ProcessBuilder pb = new ProcessBuilder(
-                "notify-send",
-                "-u", urgency,
-                "-a", "Jimi",
-                fullTitle,
-                message
+                    "notify-send",
+                    "-u", urgency,
+                    "-a", "Jimi",
+                    fullTitle,
+                    message
             );
             pb.redirectErrorStream(true);
             Process process = pb.start();
-            
+
             boolean finished = process.waitFor(5, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
             }
-            
+
             log.debug("Linux notification sent: {}", title);
         } catch (Exception e) {
-            log.debug("Failed to send Linux notification (notify-send may not be installed): {}", 
+            log.debug("Failed to send Linux notification (notify-send may not be installed): {}",
                     e.getMessage());
         }
     }
-    
+
     /**
      * Windows 通知（使用 PowerShell）
      */
@@ -145,77 +145,77 @@ public class NotificationService {
         try {
             String icon = type.getIcon();
             String fullTitle = icon + " Jimi: " + title;
-            
+
             // 使用 PowerShell 发送 Toast 通知
             String script = String.format(
-                "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; " +
-                "$template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); " +
-                "$textNodes = $template.GetElementsByTagName('text'); " +
-                "$textNodes.Item(0).AppendChild($template.CreateTextNode('%s')) | Out-Null; " +
-                "$textNodes.Item(1).AppendChild($template.CreateTextNode('%s')) | Out-Null; " +
-                "$toast = [Windows.UI.Notifications.ToastNotification]::new($template); " +
-                "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Jimi').Show($toast)",
-                escapeForPowerShell(fullTitle),
-                escapeForPowerShell(message)
+                    "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; " +
+                            "$template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); " +
+                            "$textNodes = $template.GetElementsByTagName('text'); " +
+                            "$textNodes.Item(0).AppendChild($template.CreateTextNode('%s')) | Out-Null; " +
+                            "$textNodes.Item(1).AppendChild($template.CreateTextNode('%s')) | Out-Null; " +
+                            "$toast = [Windows.UI.Notifications.ToastNotification]::new($template); " +
+                            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Jimi').Show($toast)",
+                    escapeForPowerShell(fullTitle),
+                    escapeForPowerShell(message)
             );
-            
+
             ProcessBuilder pb = new ProcessBuilder("powershell", "-Command", script);
             pb.redirectErrorStream(true);
             Process process = pb.start();
-            
+
             boolean finished = process.waitFor(10, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
             }
-            
+
             log.debug("Windows notification sent: {}", title);
         } catch (Exception e) {
             log.debug("Failed to send Windows notification: {}", e.getMessage());
         }
     }
-    
+
     /**
      * 转义 AppleScript 字符串
      */
     private String escapeAppleScript(String text) {
         if (text == null) return "";
         return text.replace("\\", "\\\\")
-                   .replace("\"", "\\\"")
-                   .replace("\n", " ");
+                .replace("\"", "\\\"")
+                .replace("\n", " ");
     }
-    
+
     /**
      * 转义 PowerShell 字符串
      */
     private String escapeForPowerShell(String text) {
         if (text == null) return "";
         return text.replace("'", "''")
-                   .replace("\"", "`\"")
-                   .replace("\n", " ");
+                .replace("\"", "`\"")
+                .replace("\n", " ");
     }
-    
+
     /**
      * 快捷方法：发送异步子代理完成通知
      */
     public void notifyAsyncComplete(String subagentId, String result, boolean success, ShellUIConfig config) {
         String title = success ? "任务完成" : "任务失败";
-        String message = String.format("[%s] %s", 
-                subagentId, 
+        String message = String.format("[%s] %s",
+                subagentId,
                 result != null && result.length() > 100 ? result.substring(0, 100) + "..." : result);
-        
+
         notify(title, message, success ? NotificationType.SUCCESS : NotificationType.ERROR, config);
     }
-    
+
     /**
      * 快捷方法：发送监控触发通知
      */
     public void notifyWatchTrigger(String subagentId, String matchedPattern, String content, ShellUIConfig config) {
         String title = "监控触发";
-        String message = String.format("[%s] 匹配: %s\n%s", 
-                subagentId, 
+        String message = String.format("[%s] 匹配: %s\n%s",
+                subagentId,
                 matchedPattern,
                 content != null && content.length() > 80 ? content.substring(0, 80) + "..." : content);
-        
+
         notify(title, message, NotificationType.TRIGGER, config);
     }
 }

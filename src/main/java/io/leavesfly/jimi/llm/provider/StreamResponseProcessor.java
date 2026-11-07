@@ -21,6 +21,8 @@ public class StreamResponseProcessor {
 
     // API错误标志位，用于立即终止流
     private volatile boolean apiErrorOccurred = false;
+    // 最近一次 API 错误描述，供上层失败时透出给用户
+    private volatile String apiErrorMessage = "unknown";
 
     public StreamResponseProcessor(ObjectMapper objectMapper, String providerName) {
         this.objectMapper = objectMapper;
@@ -33,6 +35,10 @@ public class StreamResponseProcessor {
      */
     public boolean hasApiError() {
         return apiErrorOccurred;
+    }
+
+    public String getApiErrorMessage() {
+        return apiErrorMessage;
     }
 
     /**
@@ -136,7 +142,7 @@ public class StreamResponseProcessor {
         // 解析使用统计
         if (chunk.has("usage") && !chunk.get("usage").isNull()) {
             JsonNode usageNode = chunk.get("usage");
-            if (usageNode.has("prompt_tokens") && usageNode.has("completion_tokens") 
+            if (usageNode.has("prompt_tokens") && usageNode.has("completion_tokens")
                     && usageNode.has("total_tokens")) {
                 builder.usage(ChatCompletionResult.Usage.builder()
                         .promptTokens(usageNode.get("prompt_tokens").asInt())
@@ -156,7 +162,7 @@ public class StreamResponseProcessor {
      */
     private ChatCompletionChunk parseReasoningContent(JsonNode delta) {
         String reasoningField = null;
-        
+
         if (delta.has("reasoning_content") && !delta.get("reasoning_content").isNull()) {
             reasoningField = delta.get("reasoning_content").asText();
         } else if (delta.has("reasoning") && !delta.get("reasoning").isNull()) {
@@ -180,12 +186,12 @@ public class StreamResponseProcessor {
         if (!delta.has("content") || delta.get("content").isNull()) {
             return null;
         }
-        
+
         String contentDelta = delta.get("content").asText();
         if (contentDelta == null || contentDelta.isEmpty()) {
             return null;
         }
-        
+
         // 使用 ThinkTagParser 解析 <think> 标签
         return thinkTagParser.parse(contentDelta);
     }
@@ -197,12 +203,12 @@ public class StreamResponseProcessor {
         if (!delta.has("tool_calls")) {
             return null;
         }
-        
+
         JsonNode toolCallsArray = delta.get("tool_calls");
         if (!toolCallsArray.isArray() || toolCallsArray.isEmpty()) {
             return null;
         }
-        
+
         JsonNode toolCall = toolCallsArray.get(0);
         String toolCallId = toolCall.has("id") ? toolCall.get("id").asText() : null;
         String functionName = null;
@@ -242,6 +248,7 @@ public class StreamResponseProcessor {
      */
     private void handleApiError(JsonNode errorResponse) {
         if (!errorResponse.has("error")) {
+            apiErrorMessage = "错误响应缺少详情";
             log.warn("{} API 返回错误响应", providerName);
             return;
         }
@@ -249,6 +256,8 @@ public class StreamResponseProcessor {
         JsonNode error = errorResponse.get("error");
         String errorType = error.has("type") ? error.get("type").asText() : "unknown";
         String httpCode = error.has("http_code") ? error.get("http_code").asText() : "unknown";
+        String detail = error.has("message") && !error.get("message").isNull() ? error.get("message").asText() : null;
+        apiErrorMessage = detail == null || detail.isBlank() ? errorType + " (" + httpCode + ")" : detail;
 
         // 根据错误类型输出友好提示（不包含堆栈）
         switch (errorType) {

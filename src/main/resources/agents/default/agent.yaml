@@ -20,7 +20,7 @@ model: qwen3.5-plus
 
 #model: deepseek-v3.2-exp
 
-#model: qwen3:4b-thinking-2507-q8_0
+#model: ornith-1.5:9b
 #model: qwen3:4b-instruct-2507-q8_0
 
 #model: glm-4.7

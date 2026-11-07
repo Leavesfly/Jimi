@@ -1,9 +1,9 @@
 package io.leavesfly.jimi.ui.shell.handler;
 
-import io.leavesfly.jimi.tool.core.ask.HumanInputRequest;
-import io.leavesfly.jimi.tool.core.ask.HumanInputResponse;
 import io.leavesfly.jimi.core.approval.ApprovalRequest;
 import io.leavesfly.jimi.core.approval.ApprovalResponse;
+import io.leavesfly.jimi.tool.core.ask.HumanInputRequest;
+import io.leavesfly.jimi.tool.core.ask.HumanInputResponse;
 import io.leavesfly.jimi.ui.shell.output.AssistantTextRenderer;
 import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +51,7 @@ public class InteractionHandler {
             outputFormatter.printStatus("⚠️  需要审批:");
             outputFormatter.printInfo("  操作类型: " + request.getAction());
             outputFormatter.printInfo("  操作描述: " + request.getDescription());
+            printPreview(request.getPreview());
             terminal.writer().println();
             terminal.flush();
 
@@ -109,6 +110,39 @@ public class InteractionHandler {
             log.error("Error handling approval request", e);
             request.resolve(ApprovalResponse.REJECT);
         }
+    }
+
+    /**
+     * 渲染变更预览
+     * <p>
+     * 按 unified diff 的行首标记着色：新增绿色、删除红色、hunk 头青色。
+     * 让用户在按下 y 之前真的能看清改了什么 —— 只显示文件名的审批等于盲签。
+     */
+    private void printPreview(String preview) {
+        if (preview == null || preview.isBlank()) {
+            return;
+        }
+
+        terminal.writer().println();
+        outputFormatter.printInfo("  变更预览:");
+        for (String line : preview.split("\n", -1)) {
+            terminal.writer().println("  " + colorizeDiffLine(line));
+        }
+        terminal.flush();
+    }
+
+    private String colorizeDiffLine(String line) {
+        AttributedStyle style;
+        if (line.startsWith("+")) {
+            style = AttributedStyle.DEFAULT.foreground(AttributedStyle.GREEN);
+        } else if (line.startsWith("-")) {
+            style = AttributedStyle.DEFAULT.foreground(AttributedStyle.RED);
+        } else if (line.startsWith("@@")) {
+            style = AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN);
+        } else {
+            style = AttributedStyle.DEFAULT;
+        }
+        return new AttributedString(line, style).toAnsi();
     }
 
     /**

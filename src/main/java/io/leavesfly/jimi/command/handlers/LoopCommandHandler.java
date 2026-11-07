@@ -2,10 +2,10 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.config.info.LoopEngineeringConfig;
 import io.leavesfly.jimi.loop.LoopManager;
 import io.leavesfly.jimi.loop.LoopStatus;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -45,6 +45,17 @@ public class LoopCommandHandler implements CommandHandler {
     @Autowired
     private LoopEngineeringConfig config;
 
+    public LoopCommandHandler isolated() {
+        LoopCommandHandler copy = new LoopCommandHandler();
+        copy.config = config;
+        copy.loopManager = loopManager.isolated();
+        return copy;
+    }
+
+    public void close() {
+        loopManager.stopAll();
+    }
+
     @Override
     public String getName() {
         return "loop";
@@ -72,7 +83,7 @@ public class LoopCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (context.getArgCount() == 0) {
             showHelp(out);
@@ -93,7 +104,7 @@ public class LoopCommandHandler implements CommandHandler {
 
     // ==================== 子命令处理 ====================
 
-    private void handleStart(CommandContext context, OutputFormatter out) {
+    private void handleStart(CommandContext context, CommandOutput out) {
         if (!config.isEnabled()) {
             out.printError("Loop Engineering 功能已禁用（可在配置 loop_engineering.enabled 中开启）");
             return;
@@ -145,7 +156,7 @@ public class LoopCommandHandler implements CommandHandler {
         }
     }
 
-    private void handleStop(CommandContext context, OutputFormatter out) {
+    private void handleStop(CommandContext context, CommandOutput out) {
         if (!loopManager.isRunning()) {
             out.printWarning("当前没有运行中的循环");
             return;
@@ -175,7 +186,7 @@ public class LoopCommandHandler implements CommandHandler {
         out.println();
     }
 
-    private void handlePause(CommandContext context, OutputFormatter out) {
+    private void handlePause(CommandContext context, CommandOutput out) {
         if (!loopManager.isRunning()) {
             out.printWarning("当前没有运行中的循环");
             return;
@@ -192,7 +203,7 @@ public class LoopCommandHandler implements CommandHandler {
         }
     }
 
-    private void handleResume(CommandContext context, OutputFormatter out) {
+    private void handleResume(CommandContext context, CommandOutput out) {
         if (!loopManager.isRunning()) {
             out.printWarning("当前没有运行中的循环");
             return;
@@ -205,7 +216,7 @@ public class LoopCommandHandler implements CommandHandler {
         }
     }
 
-    private void handleStatus(OutputFormatter out) {
+    private void handleStatus(CommandOutput out) {
         List<LoopStatus> statuses = loopManager.listStatus();
         out.println();
         if (statuses.isEmpty()) {
@@ -219,21 +230,21 @@ public class LoopCommandHandler implements CommandHandler {
                         + (status.isPaused() ? "已暂停" : "运行中")
                         + " | 已执行 " + status.getIterationCount() + " 次"
                         + (status.getConsecutiveFailures() > 0
-                                ? " | 连续失败 " + status.getConsecutiveFailures() + " 次" : ""));
+                        ? " | 连续失败 " + status.getConsecutiveFailures() + " 次" : ""));
                 out.printInfo("      间隔: " + formatDuration(status.getInterval())
                         + " | Prompt: " + status.getPrompt());
                 if (status.getStartTime() != null) {
                     out.printInfo("      启动时间: " + formatInstant(status.getStartTime())
                             + (status.getNextExecutionTime() != null && !status.isPaused()
-                                    ? " | 下次执行: " + formatInstant(status.getNextExecutionTime())
-                                    : ""));
+                            ? " | 下次执行: " + formatInstant(status.getNextExecutionTime())
+                            : ""));
                 }
             }
         }
         out.println();
     }
 
-    private void showHelp(OutputFormatter out) {
+    private void showHelp(CommandOutput out) {
         out.println();
         out.printSuccess("/loop 命令 — Loop Engineering 循环调度");
         out.println();

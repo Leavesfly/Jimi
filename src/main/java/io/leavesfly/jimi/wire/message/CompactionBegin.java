@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class CompactionBegin implements WireMessage {
-    
+
     @Override
     public String getMessageType() {
         return "CompactionBegin";

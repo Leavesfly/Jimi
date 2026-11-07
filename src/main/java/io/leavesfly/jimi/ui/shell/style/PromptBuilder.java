@@ -1,8 +1,8 @@
 package io.leavesfly.jimi.ui.shell.style;
 
+import io.leavesfly.jimi.client.EngineClient;
 import io.leavesfly.jimi.config.info.ShellUIConfig;
 import io.leavesfly.jimi.config.info.ThemeConfig;
-import io.leavesfly.jimi.client.EngineClient;
 import lombok.extern.slf4j.Slf4j;
 import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStyle;

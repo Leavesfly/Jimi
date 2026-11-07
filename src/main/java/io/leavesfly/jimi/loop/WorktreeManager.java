@@ -45,6 +45,9 @@ public class WorktreeManager {
      * @throws IOException 创建失败时抛出
      */
     public Path createWorktree(String agentName, Path baseDir) throws IOException {
+        if (agentName == null || !agentName.matches("[a-zA-Z0-9_-]{1,100}")) {
+            throw new IOException("非法工作树标识");
+        }
         if (!isGitRepo(baseDir)) {
             throw new IOException("Not a git repository: " + baseDir);
         }
@@ -55,13 +58,14 @@ public class WorktreeManager {
 
         // 确保目录不存在
         if (Files.exists(worktreeDir)) {
-            cleanupWorktree(worktreeDir, baseDir);
+            throw new IOException("工作树目录已存在，保留原目录: " + worktreeDir);
         }
 
+        String baseCommit = getHeadCommit(baseDir);
         // 创建 worktree
         int exitCode = executeGitCommand(baseDir,
                 "git", "worktree", "add", "-b", branchName,
-                worktreeDir.toAbsolutePath().toString(), "HEAD");
+                worktreeDir.toAbsolutePath().toString(), baseCommit);
 
         if (exitCode != 0) {
             throw new IOException("Failed to create worktree, exit code: " + exitCode);
@@ -82,16 +86,15 @@ public class WorktreeManager {
             // 获取分支名（在删除 worktree 之前）
             String branch = getBranchName(worktreeDir);
 
-            // 移除 worktree
-            executeGitCommand(baseDir,
-                    "git", "worktree", "remove", "--force", worktreeDir.toAbsolutePath().toString());
-
-            // 删除临时分支
-            if (branch != null && branch.startsWith(config.getWorktreeBranchPrefix())) {
-                executeGitCommand(baseDir, "git", "branch", "-D", branch);
+            String status = readGitOutput(worktreeDir, "无法检查工作树状态", "git", "status", "--porcelain");
+            if (status == null || !status.isBlank()) {
+                log.warn("工作树包含未提交改动或状态未知，保留: {}", worktreeDir);
+                return;
             }
-
-            log.info("Cleaned up worktree: {}", worktreeDir);
+            // 不使用 force，不删除分支，未合并提交仍可从分支找回。
+            int result = executeGitCommand(baseDir, "git", "worktree", "remove", worktreeDir.toAbsolutePath().toString());
+            if (result != 0) throw new IOException("工作树移除失败，已保留: " + worktreeDir);
+            log.info("Cleaned up worktree: {} (branch retained: {})", worktreeDir, branch);
         } catch (Exception e) {
             log.error("Failed to cleanup worktree: {}", worktreeDir, e);
         }
@@ -247,6 +250,12 @@ public class WorktreeManager {
         return Files.exists(dir.resolve(".git")) || Files.exists(dir.resolve(".git/HEAD"));
     }
 
+    public String getHeadCommit(Path directory) throws IOException {
+        String commit = readGitOutput(directory, "无法解析工作树基线", "git", "rev-parse", "--verify", "HEAD^{commit}");
+        if (commit == null || !commit.matches("[a-fA-F0-9]{40,64}")) throw new IOException("项目尚无可用的 Git commit");
+        return commit;
+    }
+
     // ==================== 内部方法 ====================
 
     /**
@@ -276,7 +285,7 @@ public class WorktreeManager {
                 return null;
             }
             String output = outputFuture.get(5, TimeUnit.SECONDS).trim();
-            return output.isEmpty() ? null : output;
+            return process.exitValue() == 0 ? output : null;
         } catch (Exception e) {
             log.debug("{}: {}", errorDesc, e.getMessage());
             return null;

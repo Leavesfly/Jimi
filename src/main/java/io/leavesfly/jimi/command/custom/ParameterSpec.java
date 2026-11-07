@@ -7,10 +7,10 @@ import lombok.NoArgsConstructor;
 
 /**
  * 自定义命令参数规范
- *
+ * <p>
  * 定义命令接受的参数，支持类型校验和默认值。
  * 参数名会自动转换为环境变量（大写，连字符转下划线）。
- *
+ * <p>
  * 示例:
  * <pre>
  * parameters:
@@ -75,7 +75,8 @@ public class ParameterSpec {
 
         if (type != null && !type.isEmpty()) {
             switch (type) {
-                case "string", "boolean", "integer", "path" -> { }
+                case "string", "boolean", "integer", "path" -> {
+                }
                 default -> throw new IllegalArgumentException(
                         "Invalid parameter type: " + type
                                 + ". Supported types: string, boolean, integer, path");

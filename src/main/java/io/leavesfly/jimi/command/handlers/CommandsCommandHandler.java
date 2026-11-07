@@ -2,9 +2,9 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.command.custom.CustomCommandRegistry;
 import io.leavesfly.jimi.command.custom.CustomCommandSpec;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * 自定义命令管理处理器
- *
+ * <p>
  * 提供自定义命令的管理功能:
  * - /commands: 列出所有自定义命令
  * - /commands list: 列出所有自定义命令
@@ -59,7 +59,7 @@ public class CommandsCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) throws Exception {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (context.getArgCount() == 0) {
             listAllCommands(out);
@@ -92,7 +92,7 @@ public class CommandsCommandHandler implements CommandHandler {
     /**
      * 列出所有自定义命令
      */
-    private void listAllCommands(OutputFormatter out) {
+    private void listAllCommands(CommandOutput out) {
         List<CustomCommandSpec> commands = customCommandRegistry.getAllCustomCommands();
 
         out.println();
@@ -129,7 +129,7 @@ public class CommandsCommandHandler implements CommandHandler {
     /**
      * 显示命令详情
      */
-    private void showCommandDetails(String commandName, OutputFormatter out) {
+    private void showCommandDetails(String commandName, CommandOutput out) {
         CustomCommandSpec spec = customCommandRegistry.getCommandSpec(commandName);
 
         if (spec == null) {
@@ -218,7 +218,7 @@ public class CommandsCommandHandler implements CommandHandler {
     /**
      * 重新加载命令
      */
-    private void reloadCommands(CommandContext context, OutputFormatter out) {
+    private void reloadCommands(CommandContext context, CommandOutput out) {
         out.printInfo("正在重新加载自定义命令...");
         customCommandRegistry.reloadCommands(context.getEngineClient().getWorkDir());
         out.printSuccess("自定义命令已重新加载 ("
@@ -228,7 +228,7 @@ public class CommandsCommandHandler implements CommandHandler {
     /**
      * 启用命令
      */
-    private void enableCommand(String commandName, OutputFormatter out) {
+    private void enableCommand(String commandName, CommandOutput out) {
         if (customCommandRegistry.enableCommand(commandName)) {
             out.printSuccess("已启用命令: " + commandName);
         } else {
@@ -239,7 +239,7 @@ public class CommandsCommandHandler implements CommandHandler {
     /**
      * 禁用命令
      */
-    private void disableCommand(String commandName, OutputFormatter out) {
+    private void disableCommand(String commandName, CommandOutput out) {
         if (customCommandRegistry.disableCommand(commandName)) {
             out.printSuccess("已禁用命令: " + commandName);
         } else {

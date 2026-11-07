@@ -22,14 +22,14 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JimiConfig {
-    
+
     /**
      * 默认模型名称
      */
     @JsonProperty("default_model")
     @Builder.Default
     private String defaultModel = "";
-    
+
     /**
      * 模型配置映射
      */
@@ -38,7 +38,7 @@ public class JimiConfig {
     @Valid
     @Builder.Default
     private Map<String, LLMModelConfig> models = new HashMap<>();
-    
+
     /**
      * 提供商配置映射
      */
@@ -47,7 +47,7 @@ public class JimiConfig {
     @Valid
     @Builder.Default
     private Map<String, LLMProviderConfig> providers = new HashMap<>();
-    
+
     /**
      * 循环控制配置
      */
@@ -98,6 +98,22 @@ public class JimiConfig {
     private SandboxConfig sandbox = new SandboxConfig();
 
     /**
+     * 工具权限配置（allow / deny / ask 规则与权限模式）
+     */
+    @JsonProperty("permission")
+    @Valid
+    @Builder.Default
+    private PermissionConfig permission = new PermissionConfig();
+
+    /**
+     * 检查点配置（文件改动前自动快照，供 /rewind 回滚）
+     */
+    @JsonProperty("checkpoint")
+    @Valid
+    @Builder.Default
+    private CheckpointConfig checkpoint = new CheckpointConfig();
+
+    /**
      * Loop Engineering 配置
      */
     @JsonProperty("loop_engineering")
@@ -129,7 +145,7 @@ public class JimiConfig {
     @Builder.Default
     private SubagentConfig subagent = new SubagentConfig();
 
-    
+
     /**
      * 验证配置的一致性
      */
@@ -137,18 +153,18 @@ public class JimiConfig {
         // 验证默认模型存在
         if (!defaultModel.isEmpty() && !models.containsKey(defaultModel)) {
             throw new IllegalStateException(
-                String.format("Default model '%s' not found in models", defaultModel)
+                    String.format("Default model '%s' not found in models", defaultModel)
             );
         }
-        
+
         // 验证每个模型的提供商存在
         for (Map.Entry<String, LLMModelConfig> entry : models.entrySet()) {
             String modelName = entry.getKey();
             LLMModelConfig modelConfig = entry.getValue();
             if (!providers.containsKey(modelConfig.getProvider())) {
                 throw new IllegalStateException(
-                    String.format("Provider '%s' for model '%s' not found in providers", 
-                                 modelConfig.getProvider(), modelName)
+                        String.format("Provider '%s' for model '%s' not found in providers",
+                                modelConfig.getProvider(), modelName)
                 );
             }
         }

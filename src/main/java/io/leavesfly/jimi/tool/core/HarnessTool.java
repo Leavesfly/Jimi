@@ -42,19 +42,21 @@ public class HarnessTool extends SyncTool<HarnessTool.Params> {
     private static final String NAME = "Harness";
     private static final String DESCRIPTION =
             "管理 harness 状态（补充指令 / 记忆 / 技能 / 子 Agent 规范）。支持的操作：\n"
-            + "- list: 列出指定类型下的所有目标（需要 kind）\n"
-            + "- get: 读取指定目标的内容（需要 kind、target_id）\n"
-            + "- create: 新建目标（需要 kind、target_id、content）\n"
-            + "- update: 覆盖更新目标（需要 kind、target_id、content）\n"
-            + "- delete: 删除目标（需要 kind、target_id）\n\n"
-            + "kind 取值：prompt（补充指令）、memory（长期记忆）、skill（技能）、subagent（子 Agent 规范）。\n"
-            + "当你发现某个操作模式会反复用到、或某次失败的教训值得固化时，用 prompt 或 skill 记下来。\n"
-            + "注意：基础系统提示词不可修改，prompt 类型写入的是补充层，且总量有上限。";
+                    + "- list: 列出指定类型下的所有目标（需要 kind）\n"
+                    + "- get: 读取指定目标的内容（需要 kind、target_id）\n"
+                    + "- create: 新建目标（需要 kind、target_id、content）\n"
+                    + "- update: 覆盖更新目标（需要 kind、target_id、content）\n"
+                    + "- delete: 删除目标（需要 kind、target_id）\n\n"
+                    + "kind 取值：prompt（补充指令）、memory（长期记忆）、skill（技能）、subagent（子 Agent 规范）。\n"
+                    + "当你发现某个操作模式会反复用到、或某次失败的教训值得固化时，用 prompt 或 skill 记下来。\n"
+                    + "注意：基础系统提示词不可修改，prompt 类型写入的是补充层，且总量有上限。";
 
     @Autowired
     private HarnessStore harnessStore;
 
-    /** 工作目录绝对路径，运行时注入 */
+    /**
+     * 工作目录绝对路径，运行时注入
+     */
     private String workDirPath;
 
     public HarnessTool() {

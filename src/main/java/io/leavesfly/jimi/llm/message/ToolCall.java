@@ -14,20 +14,20 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ToolCall {
-    
+
     /**
      * 工具调用唯一 ID
      */
     @JsonProperty("id")
     private String id;
-    
+
     /**
      * 类型（通常是 "function"）
      */
     @JsonProperty("type")
     @Builder.Default
     private String type = "function";
-    
+
     /**
      * 函数调用信息
      */

@@ -3,7 +3,7 @@ package io.leavesfly.jimi.command.handlers;
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
 
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.command.wiki.WikiGenerator;
 
 import io.leavesfly.jimi.command.wiki.WikiValidator;
@@ -90,7 +90,7 @@ public class WikiCommandHandler implements CommandHandler {
      * 执行init子命令 - 初始化Wiki文档系统（幂等操作）
      */
     private void executeInit(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         try {
             // 获取工作目录
@@ -167,7 +167,7 @@ public class WikiCommandHandler implements CommandHandler {
      * 执行delete子命令 - 删除Wiki文档系统
      */
     private void executeDelete(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         try {
             // 获取工作目录
@@ -189,8 +189,7 @@ public class WikiCommandHandler implements CommandHandler {
                 out.printInfo("📁 目录：" + wikiPath.toAbsolutePath());
                 out.println();
 
-                String confirmation = context.getLineReader()
-                        .readLine("确认删除? (y/n): ");
+                String confirmation = context.readLine("确认删除? (y/n): ");
 
                 if (!"y".equalsIgnoreCase(confirmation.trim())) {
                     out.println();
@@ -223,7 +222,7 @@ public class WikiCommandHandler implements CommandHandler {
      * 执行validate子命令 - 验证Wiki文档质量
      */
     private void executeValidate(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (wikiValidator == null) {
             out.println();
@@ -309,7 +308,7 @@ public class WikiCommandHandler implements CommandHandler {
      * 显示用法帮助
      */
     private void showUsageHelp(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         out.println();
         out.printSuccess("Wiki 命令用法:");

@@ -6,14 +6,12 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 插件规范（对应 {@code plugin.yaml} 的根对象）
  *
- * <p>封装一个 Jimi 插件的完整元信息、兼容性约束、扩展点白名单、
- * 默认状态与生命周期脚本。加载链路：
+ * <p>封装一个 Jimi 插件的完整元信息、兼容性约束、扩展点白名单与
+ * 默认启用状态。加载链路：
  * <pre>
  * plugin.yaml（文件）
  *   └── PluginLoader.parsePluginManifest
@@ -32,7 +30,6 @@ import java.util.List;
  * @see PluginScope 作用域枚举
  * @see PluginCompatibility 兼容性约束
  * @see PluginProvides 扩展点白名单
- * @see PluginDefaults 默认启用状态
  */
 @Data
 @Builder
@@ -65,25 +62,9 @@ public class PluginSpec {
     private String author;
 
     /**
-     * 主页 URL（可选）
-     */
-    private String homepage;
-
-    /**
-     * 代码仓库 URL（可选）
-     */
-    private String repository;
-
-    /**
      * 许可证标识（可选），如 {@code Apache-2.0} / {@code MIT}
      */
     private String license;
-
-    /**
-     * 关键词列表，用于插件市场检索（可选）
-     */
-    @Builder.Default
-    private List<String> keywords = new ArrayList<>();
 
     /**
      * 兼容性约束（可选但强烈推荐）
@@ -103,26 +84,18 @@ public class PluginSpec {
     private PluginProvides provides = PluginProvides.builder().build();
 
     /**
-     * 默认启用状态与模块开关（可选）
+     * 插件是否启用（可选，默认 {@code true}）
+     *
+     * <p>对应 {@code plugin.yaml} 顶层的 {@code enabled} 字段，描述插件被加载时的初始状态；
+     * 运行时可被 {@code /plugin enable|disable} 覆盖。
      */
     @Builder.Default
-    private PluginDefaults defaults = PluginDefaults.builder().build();
+    private boolean enabled = true;
 
     /**
      * 运行环境依赖（可选）
      */
     private PluginRequirements requirements;
-
-    /**
-     * 插件间依赖（可选，MVP 阶段仅作版本校验）
-     */
-    @Builder.Default
-    private List<PluginDependency> dependencies = new ArrayList<>();
-
-    /**
-     * 生命周期脚本（可选，脚本执行器在后续阶段实装）
-     */
-    private PluginLifecycle lifecycle;
 
     // ==================== 运行时字段（不从 YAML 反序列化） ====================
 
@@ -135,34 +108,6 @@ public class PluginSpec {
      * 插件来源作用域（运行时由 Loader 填充）
      */
     private transient PluginScope scope;
-
-    // ==================== 便捷访问方法 ====================
-
-    /**
-     * 判断插件是否默认启用。
-     *
-     * @return 是否启用
-     */
-    public boolean isEnabled() {
-        return defaults == null || defaults.isEnabled();
-    }
-
-    /**
-     * 判断指定模块是否启用（已考虑插件级开关与模块级开关的 AND 关系）。
-     *
-     * @param moduleName 模块名（skills / hooks / commands / mcp / agents）
-     * @return 启用状态
-     */
-    public boolean isModuleEnabled(String moduleName) {
-        if (!isEnabled()) {
-            return false;
-        }
-        PluginModuleToggle toggle = defaults != null ? defaults.getModules() : null;
-        if (toggle == null) {
-            return true;
-        }
-        return toggle.isModuleEnabled(moduleName);
-    }
 
     /**
      * 校验插件规范的必需字段，失败时抛出 {@link IllegalArgumentException}。

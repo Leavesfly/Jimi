@@ -13,10 +13,10 @@ import java.util.regex.PatternSyntaxException;
 
 /**
  * Hook 触发配置
- *
+ * <p>
  * 定义 Hook 在何时何地被触发。
  * 对齐 Claude Code 标准：支持 matcher 正则匹配机制。
- *
+ * <p>
  * Claude Code 使用 matcher 字段来过滤工具名、通知类型等，
  * Jimi 同时保留 tools 列表和 filePatterns 以兼容 YAML 配置风格。
  */

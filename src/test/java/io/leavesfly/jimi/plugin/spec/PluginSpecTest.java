@@ -64,14 +64,13 @@ class PluginSpecTest {
     }
 
     @Test
-    @DisplayName("isModuleEnabled: 插件禁用时所有模块都禁用")
-    void disabledPluginDisablesAllModules() {
+    @DisplayName("isEnabled: 清单显式关闭时为 false")
+    void disabledByManifest() {
         PluginSpec spec = PluginSpec.builder()
                 .name("x").version("1.0.0").description("d")
-                .defaults(PluginDefaults.builder().enabled(false).build())
+                .enabled(false)
                 .build();
-        assertFalse(spec.isModuleEnabled("skills"));
-        assertFalse(spec.isModuleEnabled("hooks"));
+        assertFalse(spec.isEnabled());
     }
 
     @Test
@@ -87,11 +86,11 @@ class PluginSpecTest {
         assertEquals("1.0.0", spec.getVersion());
         assertEquals("minimal plugin", spec.getDescription());
         assertNotNull(spec.getProvides());
-        assertNotNull(spec.getDefaults());
+        assertTrue(spec.isEnabled());
     }
 
     @Test
-    @DisplayName("YAML 反序列化：完整清单含 provides / compatibility / defaults")
+    @DisplayName("YAML 反序列化：完整清单含 provides / compatibility / enabled")
     void deserializeFull() throws Exception {
         String yaml = """
                 name: full-plugin
@@ -109,17 +108,7 @@ class PluginSpecTest {
                   commands: [c1]
                   mcp_servers: [m1]
                   agents: [A1]
-                defaults:
-                  enabled: true
-                  modules:
-                    skills: true
-                    hooks: false
-                    commands: true
-                    mcp: true
-                    agents: true
-                dependencies:
-                  - name: git-toolkit
-                    version: ">=0.3.0"
+                enabled: false
                 """;
         PluginSpec spec = yamlMapper.readValue(yaml, PluginSpec.class);
 
@@ -135,12 +124,6 @@ class PluginSpecTest {
         assertEquals(List.of("s1", "s2"), spec.getProvides().getSkills());
         assertEquals(List.of("m1"), spec.getProvides().getMcpServers());
 
-        assertTrue(spec.isEnabled());
-        assertTrue(spec.isModuleEnabled("skills"));
-        assertFalse(spec.isModuleEnabled("hooks"));
-        assertTrue(spec.isModuleEnabled("commands"));
-
-        assertEquals(1, spec.getDependencies().size());
-        assertEquals("git-toolkit", spec.getDependencies().get(0).getName());
+        assertFalse(spec.isEnabled());
     }
 }

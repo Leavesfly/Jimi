@@ -1,6 +1,6 @@
 # Jimi - 打造Java程序员专属的ClaudeCode
 
-> 纯Java实现的AI驱动智能代理系统，为Java开发者提供类ClaudeCode体验的开源CLI工具
+> 纯 Java 实现的 AI 编程助手，CLI 与 JavaFX Desktop 共用同一入口与运行时
 
 [![Java](https://img.shields.io/badge/Java-17+-orange.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.10-brightgreen.svg)](https://spring.io/projects/spring-boot)
@@ -11,11 +11,31 @@
 - [核心特性](#-核心特性)
 - [Loop Engineering](#-loop-engineering)
 - [快速开始](#-快速开始)
+- [Desktop 工作台](#desktop-工作台)
 - [系统架构](#-系统架构)
 - [使用指南](#-使用指南)
 - [扩展开发](#-扩展开发)
 - [插件系统](#-插件系统)
 - [文档资源](#-文档资源)
+
+## Desktop 工作台
+
+JavaFX 桌面工作台已接入，交互对齐主流 Agent 桌面端：欢迎页英雄插画与居中输入、53 周年视图活跃度热力图（月份刻度轴）、左侧任务导航（折叠/后退/前进、工作区胶囊、分组会话、底部账户行）、窗口右上图标组、聊天式消息流（用户/助手气泡、流式生成卡片）、内联审批卡片、输入栏模型直切、可折叠详情抽屉（活动/Diff/检查点回滚）与底部全局任务状态栏。状态刷新由 SessionWatcher 节流 + revision 增量驱动。支持创建/恢复多会话、后台任务不中断切换、独立 Worktree 并行修改项目。CLI 和 Desktop 均从 `JimiApplication.main` 启动，没有独立桌面后端。
+
+```bash
+# 本机原生构建：需要 JDK 17、Maven、Python 3
+python3 scripts/package-desktop.py
+
+# 完整包中的 jimi 启动器：默认终端界面
+jimi --trust-project -w /path/to/project
+
+# 桌面工作台
+jimi --ui desktop -w /path/to/project
+```
+
+默认以终端界面（`--ui cli`）启动，`--ui desktop` 切换 JavaFX 桌面工作台。轻量 exec JAR 不带 JavaFX，因此默认入口可直接运行；显式指定 `--ui desktop` 时会明确提示缺少桌面运行库。完整桌面包的 `jimi`/`JimiDesktop` 原生启动器在 `jimi.cfg` 中显式携带 `--ui desktop`，双击图标仍直接进入桌面。首次打开项目需确认信任（终端回答 `y` 或传 `--trust-project`，结果记入 `~/.jimi/trusted-projects.json`，同目录后续启动不再询问；删除该文件即撤销），`-y` 不跳过信任确认；非交互 CLI 使用 `--trust-project`。桌面 `-c` 只填入草稿，不自动执行。
+
+当前是可运行的实现版本，尚未达到完整方案的全部验收条件；接口迁移、展示细化、性能和跨平台验证的剩余项见 [Desktop 技术与实现说明](docs/DESKTOP_TECHNICAL_DESIGN.md)。
 
 ## ✨ 核心特性
 
@@ -123,8 +143,12 @@ execution:
 
 ### 🔐 企业级特性
 
-- 审批机制：敏感操作人工审批
-- YOLO模式：自动批准所有操作
+- 统一权限闸门：所有工具调用（含 MCP / 插件注入的工具）执行前必经 `PermissionGate`，
+  按 `deny > 模式 > allow > ask > 风险等级` 依次判定
+- 权限规则：`BashTool(mvn test:*)` / `WriteFile(src/**)` 类规则语法，四种权限模式
+  （`default` / `acceptEdits` / `bypassPermissions` / `plan`）
+- 改动可预览可回滚：审批前展示 unified diff，写入前自动打检查点，`/rewind` 一键回滚
+- 沙箱隔离：路径 / 命令 / 网络三类边界校验
 - 循环控制：防止无限循环
 - 会话管理：持久化与断点恢复
 - 上下文压缩：智能Token优化
@@ -229,11 +253,14 @@ cd Jimi
 # 3. 初始化配置
 ./scripts/init-config.sh
 
-# 4. 启动Jimi
+# 4. 启动Jimi（默认终端界面）
 ./scripts/start.sh
 
-# 指定Agent启动
-./scripts/start.sh --agent architect
+# 桌面工作台
+./scripts/start.sh --ui desktop
+
+# 指定 Agent 规范文件启动
+./scripts/start.sh --agent-file ~/.jimi/agents/architect/agent.yaml
 
 # YOLO模式（自动批准所有操作）
 ./scripts/start.sh --yolo
@@ -241,17 +268,21 @@ cd Jimi
 
 ### 命令行参数
 
-`CliApplication`（基于 Picocli）支持以下选项：
+`JimiApplication` 统一入口（基于 Picocli）支持以下选项，CLI 与 Desktop 共用：
 
 | 参数 | 说明 |
 |------|------|
+| `--ui <cli\|desktop>` | 界面选择（默认 `cli`；桌面工作台需显式 `--ui desktop`） |
 | `-w, --work-dir <path>` | 指定工作目录（默认当前目录） |
 | `-m, --model <name>` | 覆盖使用的模型（优先级高于 Agent 与全局配置） |
 | `-C, --continue` | 继续上次会话（按工作目录恢复 `lastSessionId`） |
-| `-y, --yolo, --yes` | YOLO 模式：自动批准所有工具调用（慎用） |
+| `--session <id>` | 恢复指定会话（与 `-C` 互斥） |
+| `-y, --yolo, --yes` | YOLO 模式：自动批准所有工具调用（慎用，不跳过项目信任） |
+| `--trust-project` | 明确允许当前项目的 Hook、脚本与 MCP 配置（非交互 CLI 必需；确认后记入本机信任记录） |
+| `--worktree` | 为新会话创建独立 Git Worktree（仅新会话） |
 | `--agent-file <path>` | 指定自定义 Agent 规范文件（YAML） |
 | `--mcp-config-file <path>` | 额外加载 MCP 服务配置（可重复指定） |
-| `-c, --command <text>` | 非交互式：执行单条命令后退出（脚本友好） |
+| `-c, --command <text>` | CLI 执行单条命令后退出；桌面模式仅作为初始草稿 |
 | `--verbose` | 打印详细启动信息 |
 | `--debug` | 启用调试日志（LLM 请求/响应、工具调用） |
 
@@ -269,6 +300,7 @@ cd Jimi
 | `/plugin list` | 插件列表 |
 | `/async list` | 异步任务 |
 | `/memory` | 记忆管理 |
+| `/rewind` | 查看检查点 / 回滚文件改动 |
 | `/loop` | Loop 循环调度 |
 | `/goal` | 目标驱动迭代 |
 | `/reset` | 清除上下文 |
@@ -392,7 +424,7 @@ models:
 /agents
 
 # 使用指定Agent启动
-./scripts/start.sh --agent code
+./scripts/start.sh --agent-file ~/.jimi/agents/code/agent.yaml
 ```
 
 自定义Agent：在`~/.jimi/agents/`目录下创建`agent.yaml`和`system_prompt.md`文件。
@@ -478,10 +510,7 @@ provides:                       # 对外暴露的扩展项白名单
   hooks: ["auto-format-java"]
   commands: ["quick-build"]
 
-defaults:
-  modules:                      # 模块级开关，支持灰度启用
-    skills: true
-    hooks: true
+enabled: true                   # 可选，默认 true；为 false 时加载但不激活
 ```
 
 插件遵循 **classpath（内置）< user（`~/.jimi/plugins/`）< project（`<project>/.jimi/plugins/`）** 三层作用域，同名后加载覆盖。[详细文档](docs/PLUGIN_DEVELOPMENT.md)

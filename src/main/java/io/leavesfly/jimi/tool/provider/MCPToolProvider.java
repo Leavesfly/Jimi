@@ -18,11 +18,11 @@ import java.util.List;
 
 /**
  * MCP 工具提供者
- * 
+ * <p>
  * 职责：
  * - 检测是否配置了 MCP 配置文件
  * - 加载 MCP 工具
- * 
+ * <p>
  * 注意：
  * - MCP 配置文件由 JimiFactory 通过参数传入
  * - 此提供者需要外部设置 MCP 配置文件列表
@@ -30,40 +30,35 @@ import java.util.List;
 @Slf4j
 @Component
 public class MCPToolProvider implements ToolProvider {
-    
+
     private final MCPToolLoader mcpToolLoader;
     private final ObjectMapper objectMapper;
-    
-    // MCP 配置文件列表（由外部设置）
-    private List<Path> mcpConfigFiles;
-    
+
+
     @Autowired
     public MCPToolProvider(MCPToolLoader mcpToolLoader, ObjectMapper objectMapper) {
         this.mcpToolLoader = mcpToolLoader;
         this.objectMapper = objectMapper;
     }
-    
-    /**
-     * 设置 MCP 配置文件列表
-     * 由 JimiFactory 在创建工具前调用
-     */
-    public void setMcpConfigFiles(List<Path> mcpConfigFiles) {
-        this.mcpConfigFiles = mcpConfigFiles;
-    }
-    
+
+
     @Override
     public boolean supports(AgentSpec agentSpec, JimiRuntime jimiRuntime) {
         // 检查是否有 MCP 配置文件
-        return mcpConfigFiles != null && !mcpConfigFiles.isEmpty();
+        return true;
     }
-    
+
     @Override
-    public List<Tool<?>> createTools(AgentSpec agentSpec, JimiRuntime jimiRuntime) {
+    public List<Tool<?>> createTools(io.leavesfly.jimi.tool.ToolCreationContext context) {
+        List<Path> mcpConfigFiles = context.mcpConfigs();
+        MCPToolLoader mcpToolLoader = new MCPToolLoader(objectMapper);
+        mcpToolLoader.setWorkDir(context.runtime().getWorkDir());
+        context.runtime().getResources().trackConnection(mcpToolLoader::closeAll);
         List<Tool<?>> allMcpTools = new ArrayList<>();
-        
+
         // 临时创建一个空的注册表用于加载工具
         ToolRegistry tempRegistry = new ToolRegistry(objectMapper);
-        
+
         for (Path configFile : mcpConfigFiles) {
             try {
                 List<MCPTool> mcpTools = mcpToolLoader.loadFromFile(configFile, tempRegistry);
@@ -74,10 +69,10 @@ public class MCPToolProvider implements ToolProvider {
                 // 继续加载其他配置文件
             }
         }
-        
+
         return allMcpTools;
     }
-    
+
     @Override
     public int getOrder() {
         return 60;  // 在 SubAgentTool 之后加载

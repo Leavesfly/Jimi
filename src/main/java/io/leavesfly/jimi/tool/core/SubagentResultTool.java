@@ -35,12 +35,12 @@ public class SubagentResultTool extends AbstractTool<SubagentResultTool.Params> 
 
     private static final String DESCRIPTION = """
             查询由 SubAgentTool(mode=async) 异步启动的子 Agent。
-
+            
             可用 action：
             - `status`: 查询某个句柄的运行状态（running / completed / failed）
             - `result`: 获取某个句柄的完整结果，仍在运行中时会告知尚未完成
             - `list`: 列出本次进程内所有异步运行记录
-
+            
             注意：查询不会阻塞等待。若状态仍为 running，请先去做别的事，稍后再查。
             """;
 

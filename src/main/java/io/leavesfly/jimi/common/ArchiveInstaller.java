@@ -1,6 +1,5 @@
-package io.leavesfly.jimi.plugin.installer;
+package io.leavesfly.jimi.common;
 
-import io.leavesfly.jimi.common.HttpClientConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -21,24 +20,28 @@ import java.util.zip.ZipInputStream;
 /**
  * 通用归档（ZIP）安装工具
  *
- * <p>从 {@code SkillsInstaller} 抽取出的通用能力，聚焦三件事：
+ * <p>聚焦三件事：
  * <ol>
  *   <li>{@link #downloadFile(String, Path)} —— HTTP 下载（带重定向处理）</li>
  *   <li>{@link #unzipFile(Path, Path)}       —— ZIP 解压（带 Zip Slip 防护）</li>
  *   <li>{@link #copyDirectory(Path, Path)} / {@link #deleteDirectory(Path)} —— 本地目录操作</li>
  * </ol>
  *
- * <p>本类不感知 Skill / Plugin 等业务概念，仅作为 {@code PluginInstaller} 与
- * {@code SkillsInstaller} 的共同底座。后续若有其他"可安装物"亦可复用。
+ * <p>本类不感知 Skill / Plugin 等业务概念，作为 {@code PluginInstaller} 与
+ * {@code SkillsInstaller} 的共同底座。后续若有其他“可安装物”亦可复用。
  */
 @Slf4j
 @Service
 public class ArchiveInstaller {
 
-    /** HTTP 客户端标识 */
+    /**
+     * HTTP 客户端标识
+     */
     private static final String USER_AGENT = "Jimi-ArchiveInstaller/1.0";
 
-    /** 最大重定向层级，避免无限循环 */
+    /**
+     * 最大重定向层级，避免无限循环
+     */
     private static final int MAX_REDIRECTS = 5;
 
     /**
@@ -200,7 +203,9 @@ public class ArchiveInstaller {
      */
     public static class HttpStatusException extends IOException {
 
-        /** HTTP 响应状态码 */
+        /**
+         * HTTP 响应状态码
+         */
         private final int statusCode;
 
         /**
@@ -214,7 +219,9 @@ public class ArchiveInstaller {
             this.statusCode = statusCode;
         }
 
-        /** @return HTTP 响应状态码 */
+        /**
+         * @return HTTP 响应状态码
+         */
         public int getStatusCode() {
             return statusCode;
         }

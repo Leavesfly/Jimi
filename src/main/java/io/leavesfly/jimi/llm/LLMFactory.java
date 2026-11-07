@@ -109,23 +109,37 @@ public class LLMFactory {
             return null;
         }
 
-        // 使用 Caffeine 的 get 方法，自动处理缓存未命中
-        return llmCache.get(effectiveModelName, key -> {
-            log.info("LLM cache miss, creating new instance: {}", key);
-            return createLLM(key);
-        });
+        LLMModelConfig model;
+        LLMProviderConfig provider;
+        synchronized (config) {
+            model = config.getModels().get(effectiveModelName);
+            if (model == null) throw new ConfigException("Model not found in config: " + effectiveModelName);
+            provider = config.getProviders().get(model.getProvider());
+            if (provider == null) throw new ConfigException("Provider not found in config: " + model.getProvider());
+            model = objectMapper.convertValue(model, LLMModelConfig.class);
+            provider = objectMapper.convertValue(provider, LLMProviderConfig.class);
+        }
+        final LLMModelConfig modelSnapshot = model;
+        final LLMProviderConfig providerSnapshot = provider;
+        try {
+            String identity = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(objectMapper.writeValueAsBytes(java.util.List.of(model, provider,
+                            java.util.Objects.toString(resolveApiKey(provider), "")))));
+            return llmCache.get(effectiveModelName + ":" + identity,
+                    key -> createLLM(effectiveModelName, modelSnapshot, providerSnapshot));
+        } catch (Exception e) {
+            throw new ConfigException("无法创建模型配置快照: " + effectiveModelName);
+        }
     }
 
     /**
      * 创建 LLM 实例
      */
-    private LLM createLLM(String modelName) {
-        LLMModelConfig modelConfig = config.getModels().get(modelName);
+    private LLM createLLM(String modelName, LLMModelConfig modelConfig, LLMProviderConfig providerConfig) {
         if (modelConfig == null) {
             throw new ConfigException("Model not found in config: " + modelName);
         }
 
-        LLMProviderConfig providerConfig = config.getProviders().get(modelConfig.getProvider());
         if (providerConfig == null) {
             throw new ConfigException("Provider not found in config: " + modelConfig.getProvider());
         }
@@ -160,7 +174,7 @@ public class LLMFactory {
         log.info("Created LLM: provider={}, model={}", providerConfig.getType(), model);
 
         return LLM.builder()
-                .chatProvider(chatProvider)
+                .chatProvider(new LimitedChatProvider(chatProvider))
                 .maxContextSize(modelConfig.getMaxContextSize())
                 .build();
     }

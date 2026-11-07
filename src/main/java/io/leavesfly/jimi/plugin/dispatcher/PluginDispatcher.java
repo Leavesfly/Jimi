@@ -20,10 +20,12 @@ import java.util.Map;
  * <p>执行策略（对齐设计方案 §5）：
  * <ol>
  *   <li>遍历所有注入的 Adapter（保持 Spring 注入顺序）</li>
- *   <li>对每个 Adapter 先检查 {@link PluginSpec#isModuleEnabled} 模块开关</li>
- *   <li>再检查 {@link PluginModuleAdapter#supports} 判断目录是否存在</li>
+ *   <li>检查 {@link PluginModuleAdapter#supports} 判断对应目录是否存在</li>
  *   <li>捕获单 Adapter 加载异常，封装到 {@link ModuleLoadResult#failed}，不中断其他模块</li>
  * </ol>
+ *
+ * <p>插件级启停统一由 {@code PluginRegistry} 把关（{@code dispatch} 只在需要生效时被调用），
+ * 因此本类不再重复判断 {@code enabled}。
  */
 @Slf4j
 @Component
@@ -61,12 +63,6 @@ public class PluginDispatcher {
 
         for (PluginModuleAdapter adapter : adapters) {
             String moduleName = adapter.getModuleName();
-
-            if (!spec.isModuleEnabled(moduleName)) {
-                log.debug("Plugin '{}' module '{}' disabled by spec, skipping",
-                        spec.getName(), moduleName);
-                continue;
-            }
 
             if (!adapter.supports(pluginDir)) {
                 log.debug("Plugin '{}' has no '{}' directory, skipping",

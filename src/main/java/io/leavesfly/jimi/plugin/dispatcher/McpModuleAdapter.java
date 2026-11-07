@@ -38,17 +38,29 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class McpModuleAdapter implements PluginModuleAdapter {
 
-    /** 模块名（对应 plugin.yaml 里的 defaults.modules.mcp） */
+    /**
+     * 模块名（对应 plugin.yaml 里的 defaults.modules.mcp）
+     */
     public static final String MODULE_NAME = "mcp";
 
-    /** MCP 子目录名 */
+    /**
+     * MCP 子目录名
+     */
     private static final String MCP_SUBDIR = "mcp";
 
-    /** 默认 MCP 配置文件名（单文件优先） */
+    /**
+     * 默认 MCP 配置文件名（单文件优先）
+     */
     private static final String DEFAULT_CONFIG_FILE = "servers.json";
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    public McpModuleAdapter isolated() {
+        McpModuleAdapter copy = new McpModuleAdapter();
+        copy.objectMapper = objectMapper;
+        return copy;
+    }
 
     /**
      * 每个插件发现的 MCP 配置文件清单。

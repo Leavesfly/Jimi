@@ -7,9 +7,9 @@ import lombok.NoArgsConstructor;
 
 /**
  * 自定义命令前置条件规范
- *
+ * <p>
  * 在命令执行前检查环境是否满足要求。
- *
+ * <p>
  * 支持的条件类型:
  * - file_exists: 检查文件是否存在
  * - dir_exists: 检查目录是否存在

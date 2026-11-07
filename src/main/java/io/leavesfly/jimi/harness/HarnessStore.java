@@ -40,13 +40,19 @@ import java.util.stream.Stream;
 @Component
 public class HarnessStore implements HarnessTarget {
 
-    /** prompt notes 相对工作目录的存放路径 */
+    /**
+     * prompt notes 相对工作目录的存放路径
+     */
     private static final String PROMPT_NOTES_DIR = ".jimi/harness/prompt-notes";
 
-    /** subagent spec 相对工作目录的存放路径 */
+    /**
+     * subagent spec 相对工作目录的存放路径
+     */
     private static final String SUBAGENTS_DIR = ".jimi/harness/subagents";
 
-    /** prompt notes 总量上限（字符），超出须先删除才能新增，防止补充层无界膨胀 */
+    /**
+     * prompt notes 总量上限（字符），超出须先删除才能新增，防止补充层无界膨胀
+     */
     public static final int PROMPT_NOTES_MAX_TOTAL_CHARS = 4000;
 
     private final MemoryManager memoryManager;

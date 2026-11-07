@@ -1,7 +1,7 @@
 package io.leavesfly.jimi.ui.shell;
 
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import io.leavesfly.jimi.client.EngineClient;
+import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.Builder;
 import lombok.Getter;
 import org.jline.reader.LineReader;

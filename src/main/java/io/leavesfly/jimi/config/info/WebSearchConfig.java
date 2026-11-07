@@ -17,33 +17,33 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class WebSearchConfig {
-    
+
     /**
      * 搜索服务基础URL
      */
     @JsonProperty("base_url")
     @Builder.Default
     private String baseUrl = "";
-    
+
     /**
      * API密钥
      */
     @JsonProperty("api_key")
     @Builder.Default
     private String apiKey = "";
-    
+
     /**
      * 自定义HTTP头
      */
     @JsonProperty("custom_headers")
     @Builder.Default
     private Map<String, String> customHeaders = new HashMap<>();
-    
+
     /**
      * 检查配置是否已设置
      */
     public boolean isConfigured() {
-        return baseUrl != null && !baseUrl.isEmpty() 
-            && apiKey != null && !apiKey.isEmpty();
+        return baseUrl != null && !baseUrl.isEmpty()
+                && apiKey != null && !apiKey.isEmpty();
     }
 }

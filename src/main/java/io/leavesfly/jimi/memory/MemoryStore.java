@@ -40,7 +40,7 @@ public class MemoryStore {
     /**
      * 构造 MemoryStore
      *
-     * @param workDirPath 工作目录的绝对路径字符串
+     * @param workDirPath       工作目录的绝对路径字符串
      * @param customStoragePath 自定义存储路径（为空则使用默认 ~/.jimi/memory/{dirHash}）
      */
     public MemoryStore(String workDirPath, String customStoragePath) {
@@ -217,10 +217,18 @@ public class MemoryStore {
      * 删除指定 Topic 文件
      *
      * @param topicName 主题名称
-     * @return 是否删除成功
+     * @return 是否删除成功（名称非法时返回 false）
      */
     public boolean deleteTopic(String topicName) {
-        Path topicFile = memoryRoot.resolve(TOPICS_DIR).resolve(topicName + ".md");
+        Path topicFile;
+        try {
+            // 与 readTopic/writeTopic 一致地校验路径，否则 topicName 可经
+            // "../.." 删除 topics 目录之外的文件
+            topicFile = resolveTopicFile(topicName);
+        } catch (IllegalArgumentException e) {
+            log.warn("Rejected invalid topic name for delete: {}", topicName);
+            return false;
+        }
         try {
             return Files.deleteIfExists(topicFile);
         } catch (IOException e) {

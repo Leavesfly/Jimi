@@ -12,10 +12,9 @@ import io.leavesfly.jimi.llm.RateLimiter;
 import io.leavesfly.jimi.llm.message.FunctionCall;
 import io.leavesfly.jimi.llm.message.Message;
 import io.leavesfly.jimi.llm.message.ToolCall;
-
 import io.leavesfly.jimi.ui.DebugLogger;
-import lombok.extern.slf4j.Slf4j;
 import io.netty.resolver.DefaultAddressResolverGroup;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -220,29 +219,44 @@ public class OpenAICompatibleChatProvider implements ChatProvider {
                         })
                         // 关键：遇到DONE类型时立即终止流（包含这个DONE chunk）
                         .takeUntil(chunk -> chunk.getType() == ChatCompletionChunk.ChunkType.DONE)
+                        // 错误必须向上传播：伪装成 DONE 会让空响应被当作正常完成（run SUCCEEDED 但用户收不到回复）
                         .onErrorResume(e -> {
-                            // 静默处理错误，只在DEBUG级别记录
                             if (e instanceof WebClientResponseException) {
                                 WebClientResponseException webEx = (WebClientResponseException) e;
-                                log.debug("{} streaming API error: status={}, body={}",
+                                log.error("{} streaming API error: status={}, body={}",
                                         providerName, webEx.getStatusCode(), webEx.getResponseBodyAsString());
-                            } else {
-                                log.debug("{} streaming API error: {}", providerName, e.getMessage());
+                                return Flux.error(new IllegalStateException(
+                                        providerName + " 流式 API 错误 " + webEx.getStatusCode() + ": "
+                                                + extractApiMessage(webEx.getResponseBodyAsString())));
                             }
-                            // 返回DONE以正常结束流程
-                            return Flux.just(ChatCompletionChunk.builder()
-                                    .type(ChatCompletionChunk.ChunkType.DONE)
-                                    .build());
-                        });
+                            log.error("{} streaming API error", providerName, e);
+                            return Flux.error(e);
+                        })
+                        // 200 响应体内的 API 错误块（type=error）同样按失败处理
+                        .concatWith(Flux.defer(() -> streamProcessor.hasApiError()
+                                ? Flux.error(new IllegalStateException(providerName + " API 返回错误响应: "
+                                + streamProcessor.getApiErrorMessage()))
+                                : Flux.empty()));
 
             } catch (Exception e) {
-                log.debug("Failed to generate streaming chat completion with {}: {}", providerName, e.getMessage());
-                // 返回DONE以正常结束流程
-                return Flux.just(ChatCompletionChunk.builder()
-                        .type(ChatCompletionChunk.ChunkType.DONE)
-                        .build());
+                log.error("Failed to generate streaming chat completion with {}", providerName, e);
+                return Flux.error(new RuntimeException("Failed to generate streaming chat completion", e));
             }
         });
+    }
+
+    /**
+     * 从 API 错误体中提取 error.message，失败时回退原文。
+     */
+    private String extractApiMessage(String body) {
+        if (body == null || body.isBlank()) return "unknown error";
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            String message = node.path("error").path("message").asText(null);
+            return message == null || message.isBlank() ? body : message;
+        } catch (Exception e) {
+            return body;
+        }
     }
 
     private ObjectNode buildRequestBody(
@@ -250,7 +264,6 @@ public class OpenAICompatibleChatProvider implements ChatProvider {
             List<Message> history,
             List<Object> tools,
             boolean stream) {
-
         ObjectNode body = objectMapper.createObjectNode();
         body.put("model", modelName);
         body.put("stream", stream);

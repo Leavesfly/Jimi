@@ -2,7 +2,7 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
+import io.leavesfly.jimi.command.CommandOutput;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,26 +13,26 @@ import java.util.List;
  */
 @Component
 public class VersionCommandHandler implements CommandHandler {
-    
+
     @Override
     public String getName() {
         return "version";
     }
-    
+
     @Override
     public String getDescription() {
         return "显示版本信息";
     }
-    
+
     @Override
     public List<String> getAliases() {
         return List.of("v");
     }
-    
+
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
-        
+        CommandOutput out = context.getOutputFormatter();
+
         out.println();
         out.printSuccess("Jimi");
         out.println("  Version: 0.1.0");

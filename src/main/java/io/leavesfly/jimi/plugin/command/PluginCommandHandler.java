@@ -2,6 +2,7 @@ package io.leavesfly.jimi.plugin.command;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.plugin.PluginLoader;
 import io.leavesfly.jimi.plugin.PluginRegistry;
 import io.leavesfly.jimi.plugin.PluginRegistry.PluginState;
@@ -9,9 +10,7 @@ import io.leavesfly.jimi.plugin.dispatcher.ModuleLoadResult;
 import io.leavesfly.jimi.plugin.dispatcher.PluginLoadResult;
 import io.leavesfly.jimi.plugin.installer.PluginInstallResult;
 import io.leavesfly.jimi.plugin.installer.PluginInstaller;
-import io.leavesfly.jimi.plugin.spec.PluginScope;
 import io.leavesfly.jimi.plugin.spec.PluginSpec;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -56,6 +55,14 @@ public class PluginCommandHandler implements CommandHandler {
     @Autowired
     private PluginLoader pluginLoader;
 
+    public PluginCommandHandler forRegistry(PluginRegistry registry) {
+        PluginCommandHandler copy = new PluginCommandHandler();
+        copy.pluginRegistry = registry;
+        copy.pluginInstaller = pluginInstaller;
+        copy.pluginLoader = pluginLoader;
+        return copy;
+    }
+
     @Override
     public String getName() {
         return "plugin";
@@ -89,7 +96,7 @@ public class PluginCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) throws Exception {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (context.getArgCount() == 0) {
             listAllPlugins(out);
@@ -148,8 +155,10 @@ public class PluginCommandHandler implements CommandHandler {
 
     // ==================== 子命令实现 ====================
 
-    /** 列出所有插件 */
-    private void listAllPlugins(OutputFormatter out) {
+    /**
+     * 列出所有插件
+     */
+    private void listAllPlugins(CommandOutput out) {
         List<PluginState> all = pluginRegistry.list();
         Map<String, Object> stats = pluginRegistry.getStatistics();
 
@@ -193,8 +202,10 @@ public class PluginCommandHandler implements CommandHandler {
         out.println();
     }
 
-    /** 显示插件详情 */
-    private void showPluginDetails(String name, OutputFormatter out) {
+    /**
+     * 显示插件详情
+     */
+    private void showPluginDetails(String name, CommandOutput out) {
         PluginState state = pluginRegistry.findByName(name).orElse(null);
         if (state == null) {
             out.printError("未找到插件: " + name);
@@ -264,18 +275,12 @@ public class PluginCommandHandler implements CommandHandler {
             List<Path> mcpConfigFiles = pluginRegistry.getDiscoveredMcpConfigFiles(spec.getName());
             printLoadResult(state.loadResult, out, mcpConfigFiles);
         }
-
-        // 依赖
-        if (spec.getDependencies() != null && !spec.getDependencies().isEmpty()) {
-            out.println("🔗 插件依赖:");
-            spec.getDependencies().forEach(dep ->
-                    out.println("  - " + dep.getName() + " " + dep.getVersion()));
-            out.println();
-        }
     }
 
-    /** 打印单个扩展点的白名单行 */
-    private void printProvideLine(OutputFormatter out, String label, List<String> items) {
+    /**
+     * 打印单个扩展点的白名单行
+     */
+    private void printProvideLine(CommandOutput out, String label, List<String> items) {
         if (items == null || items.isEmpty()) {
             out.println("  " + label + ": (未使用)");
         } else {
@@ -294,11 +299,11 @@ public class PluginCommandHandler implements CommandHandler {
      *       {@code --mcp-config-file} 或在 {@code JimiFactory} 中汇总使用</li>
      * </ul>
      *
-     * @param result             插件加载结果
-     * @param out                输出通道
-     * @param mcpConfigFiles     该插件发现的 MCP 配置文件（可为空列表，不允许 {@code null}）
+     * @param result         插件加载结果
+     * @param out            输出通道
+     * @param mcpConfigFiles 该插件发现的 MCP 配置文件（可为空列表，不允许 {@code null}）
      */
-    private void printLoadResult(PluginLoadResult result, OutputFormatter out, List<Path> mcpConfigFiles) {
+    private void printLoadResult(PluginLoadResult result, CommandOutput out, List<Path> mcpConfigFiles) {
         out.println("📦 加载结果:");
         Map<String, ModuleLoadResult> moduleResults = result.getModuleResults();
         if (moduleResults.isEmpty()) {
@@ -352,8 +357,10 @@ public class PluginCommandHandler implements CommandHandler {
         return "mcp".equals(moduleName);
     }
 
-    /** 启用插件 */
-    private void enablePlugin(String name, OutputFormatter out) {
+    /**
+     * 启用插件
+     */
+    private void enablePlugin(String name, CommandOutput out) {
         if (!pluginRegistry.has(name)) {
             out.printError("未找到插件: " + name);
             return;
@@ -366,8 +373,10 @@ public class PluginCommandHandler implements CommandHandler {
         }
     }
 
-    /** 禁用插件 */
-    private void disablePlugin(String name, OutputFormatter out) {
+    /**
+     * 禁用插件
+     */
+    private void disablePlugin(String name, CommandOutput out) {
         if (!pluginRegistry.has(name)) {
             out.printError("未找到插件: " + name);
             return;
@@ -380,8 +389,10 @@ public class PluginCommandHandler implements CommandHandler {
         }
     }
 
-    /** 重新加载所有插件 */
-    private void reloadAll(OutputFormatter out) {
+    /**
+     * 重新加载所有插件
+     */
+    private void reloadAll(CommandOutput out) {
         out.printInfo("正在重新加载所有插件...");
         pluginRegistry.reload();
         Map<String, Object> stats = pluginRegistry.getStatistics();
@@ -399,7 +410,7 @@ public class PluginCommandHandler implements CommandHandler {
      * @param source 来源字符串（GitHub {@code owner/repo} / HTTPS ZIP URL / 本地路径）
      * @param out    输出通道
      */
-    private void installPlugin(String source, OutputFormatter out) {
+    private void installPlugin(String source, CommandOutput out) {
         out.printInfo("正在安装插件: " + source);
         try {
             PluginInstallResult result = pluginInstaller.install(source);
@@ -428,7 +439,7 @@ public class PluginCommandHandler implements CommandHandler {
      * @param name 插件名
      * @param out  输出通道
      */
-    private void uninstallPlugin(String name, OutputFormatter out) {
+    private void uninstallPlugin(String name, CommandOutput out) {
         try {
             boolean removed = pluginInstaller.uninstall(name);
             if (!removed) {
@@ -456,7 +467,7 @@ public class PluginCommandHandler implements CommandHandler {
      * @param targetName 指定插件名；为 {@code null} 时诊断所有已加载插件
      * @param out        输出通道
      */
-    private void runDoctor(String targetName, OutputFormatter out) {
+    private void runDoctor(String targetName, CommandOutput out) {
         String jimiVersion = pluginLoader.getCurrentJimiVersion();
 
         List<PluginState> targets;
@@ -506,19 +517,15 @@ public class PluginCommandHandler implements CommandHandler {
         out.println();
     }
 
-    /** 诊断单行输出 */
-    private void printDoctorLine(OutputFormatter out, String label,
+    /**
+     * 诊断单行输出
+     */
+    private void printDoctorLine(CommandOutput out, String label,
                                  PluginLoader.CheckResult result) {
         if (result.passed()) {
             out.println("  ✅ " + label + " : OK");
         } else {
             out.println("  ❌ " + label + " : " + result.reason());
         }
-    }
-
-    /** 仅供测试：判断当前 scope 是否展示（保留扩展位） */
-    @SuppressWarnings("unused")
-    private boolean isScopeVisible(PluginScope scope) {
-        return scope != null;
     }
 }

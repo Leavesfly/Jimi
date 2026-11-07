@@ -37,7 +37,7 @@ public class TeammateStatusUpdate implements WireMessage {
     private String detail;
 
     public TeammateStatusUpdate(String teamId, String teammateId,
-                                 String taskId, String status, String detail) {
+                                String taskId, String status, String detail) {
         this.teamId = teamId;
         this.teammateId = teammateId;
         this.taskId = taskId;

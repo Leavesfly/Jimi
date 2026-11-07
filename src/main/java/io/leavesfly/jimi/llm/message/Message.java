@@ -9,9 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 消息实体
@@ -23,7 +21,7 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Message {
-    
+
     /**
      * 消息角色
      */
@@ -43,53 +41,53 @@ public class Message {
      */
     @JsonProperty("content")
     private Object content;
-    
+
     /**
      * 工具调用列表（仅 assistant 角色）
      */
     @JsonProperty("tool_calls")
     private List<ToolCall> toolCalls;
-    
+
     /**
      * 工具调用 ID（仅 tool 角色）
      */
     @JsonProperty("tool_call_id")
     private String toolCallId;
-    
+
     /**
      * 消息名称（可选）
      */
     @JsonProperty("name")
     private String name;
-    
+
     /**
      * 创建用户消息
      */
     public static Message user(String content) {
         return Message.builder()
-                     .role(MessageRole.USER)
-                     .content(content)
-                     .build();
+                .role(MessageRole.USER)
+                .content(content)
+                .build();
     }
-    
+
     /**
      * 创建用户消息（多部分内容）
      */
     public static Message user(List<ContentPart> content) {
         return Message.builder()
-                     .role(MessageRole.USER)
-                     .content(content)
-                     .build();
+                .role(MessageRole.USER)
+                .content(content)
+                .build();
     }
-    
+
     /**
      * 创建助手消息
      */
     public static Message assistant(String content) {
         return Message.builder()
-                     .role(MessageRole.ASSISTANT)
-                     .content(content)
-                     .build();
+                .role(MessageRole.ASSISTANT)
+                .content(content)
+                .build();
     }
 
     /**
@@ -108,10 +106,10 @@ public class Message {
      */
     public static Message assistant(String content, List<ToolCall> toolCalls) {
         return Message.builder()
-                     .role(MessageRole.ASSISTANT)
-                     .content(content)
-                     .toolCalls(toolCalls)
-                     .build();
+                .role(MessageRole.ASSISTANT)
+                .content(content)
+                .toolCalls(toolCalls)
+                .build();
     }
 
     /**
@@ -131,22 +129,22 @@ public class Message {
      */
     public static Message system(String content) {
         return Message.builder()
-                     .role(MessageRole.SYSTEM)
-                     .content(content)
-                     .build();
+                .role(MessageRole.SYSTEM)
+                .content(content)
+                .build();
     }
-    
+
     /**
      * 创建工具消息
      */
     public static Message tool(String toolCallId, String content) {
         return Message.builder()
-                     .role(MessageRole.TOOL)
-                     .toolCallId(toolCallId)
-                     .content(content)
-                     .build();
+                .role(MessageRole.TOOL)
+                .toolCallId(toolCallId)
+                .content(content)
+                .build();
     }
-    
+
     /**
      * 获取文本内容
      */
@@ -188,14 +186,14 @@ public class Message {
         }
         return "";
     }
-    
+
     /**
      * 设置内容部分列表
      */
     public void setContentParts(List<ContentPart> parts) {
         this.content = parts;
     }
-    
+
     /**
      * 获取内容部分列表
      */

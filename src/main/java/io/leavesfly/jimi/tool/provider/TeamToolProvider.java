@@ -2,9 +2,9 @@ package io.leavesfly.jimi.tool.provider;
 
 import io.leavesfly.jimi.core.agent.AgentSpec;
 import io.leavesfly.jimi.core.engine.JimiRuntime;
-import io.leavesfly.jimi.tool.core.TeamAgentTool;
 import io.leavesfly.jimi.tool.Tool;
 import io.leavesfly.jimi.tool.ToolProvider;
+import io.leavesfly.jimi.tool.core.TeamAgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -42,7 +42,9 @@ public class TeamToolProvider implements ToolProvider {
     }
 
     @Override
-    public List<Tool<?>> createTools(AgentSpec agentSpec, JimiRuntime jimiRuntime) {
+    public List<Tool<?>> createTools(io.leavesfly.jimi.tool.ToolCreationContext context) {
+        AgentSpec agentSpec = context.agentSpec();
+        JimiRuntime jimiRuntime = context.runtime();
         log.info("Creating TeamAgentTool with {} teammates",
                 agentSpec.getTeam().getTeammates().size());
 

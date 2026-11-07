@@ -136,5 +136,6 @@ public class TopicMatcher {
     /**
      * 匹配到的 Topic 记录
      */
-    public record MatchedTopic(String topicName, int score) {}
+    public record MatchedTopic(String topicName, int score) {
+    }
 }

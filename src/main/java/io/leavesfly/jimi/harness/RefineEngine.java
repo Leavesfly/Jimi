@@ -41,7 +41,7 @@ public class RefineEngine {
     private static final String REFINE_SYSTEM_PROMPT = """
             你是一个 Agent 运行框架（harness）的改进者。你会读到一段执行轨迹，
             你的任务是从中提炼出**一条**可复用的改进，写入 harness 的补充层。
-
+            
             严格规则：
             1. 只允许输出**一个**操作。不要输出多个操作，不要输出操作数组。
             2. 只允许改动补充层，禁止修改基础系统提示词。
@@ -49,18 +49,20 @@ public class RefineEngine {
             4. 改进必须有轨迹中的证据支撑。若轨迹中没有值得固化的教训或战术，
                返回 {"action": "none", "reason": "原因"}。
             5. 返回严格的 JSON，不要包含其他内容。
-
+            
             可用的 kind：
             - prompt: 补充指令，适合「下次遇到同类情况应该怎么做」的短规则
             - memory: 长期记忆，适合项目事实、用户偏好、已验证结论
             - skill: 技能，适合成体系的可复用操作流程
-
+            
             返回格式（二选一）：
             {"action": "upsert", "kind": "prompt|memory|skill", "target_id": "简短标识", "content": "内容", "reason": "为什么做这个改动"}
             {"action": "none", "reason": "为什么无需改动"}
             """;
 
-    /** 单条 prompt note 的内容上限，配合总量配额共同约束补充层规模 */
+    /**
+     * 单条 prompt note 的内容上限，配合总量配额共同约束补充层规模
+     */
     private static final int MAX_SINGLE_NOTE_CHARS = 1000;
 
     @Autowired
@@ -341,13 +343,21 @@ public class RefineEngine {
     public record RefineResult(Status status, String message, HarnessChange change) {
 
         public enum Status {
-            /** 已应用改进 */
+            /**
+             * 已应用改进
+             */
             APPLIED,
-            /** 无需改进或未启用 */
+            /**
+             * 无需改进或未启用
+             */
             SKIPPED,
-            /** 提案违反护栏被拒绝 */
+            /**
+             * 提案违反护栏被拒绝
+             */
             REJECTED,
-            /** 执行失败 */
+            /**
+             * 执行失败
+             */
             FAILED
         }
 

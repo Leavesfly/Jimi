@@ -2,7 +2,7 @@ package io.leavesfly.jimi.core.engine;
 
 /**
  * Engine 相关常量定义
- * 
+ * <p>
  * 统一管理 Engine 模块使用的常量，避免重复定义
  */
 public final class EngineConstants {

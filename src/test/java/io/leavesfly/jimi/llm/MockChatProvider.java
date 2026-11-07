@@ -95,8 +95,24 @@ public class MockChatProvider implements ChatProvider {
         List<Message> history,
         List<Object> tools
     ) {
-        // 简化实现：不支持流式
-        return Flux.empty();
+        // 流式实现：将预设响应拆为 CONTENT/TOOL_CALL/DONE 块，与真实 provider 的块序列对齐
+        Message response = currentIndex < responses.size() ? responses.get(currentIndex++)
+                : Message.assistant("对话已完成。");
+        List<ChatCompletionChunk> chunks = new ArrayList<>();
+        String text = response.getTextContent() == null ? "" : response.getTextContent();
+        if (!text.isEmpty()) {
+            chunks.add(ChatCompletionChunk.builder().type(ChatCompletionChunk.ChunkType.CONTENT)
+                    .contentDelta(text).build());
+        }
+        if (response.getToolCalls() != null) {
+            for (ToolCall call : response.getToolCalls()) {
+                chunks.add(ChatCompletionChunk.builder().type(ChatCompletionChunk.ChunkType.TOOL_CALL)
+                        .toolCallId(call.getId()).functionName(call.getFunction().getName())
+                        .argumentsDelta(call.getFunction().getArguments()).build());
+            }
+        }
+        chunks.add(ChatCompletionChunk.builder().type(ChatCompletionChunk.ChunkType.DONE).build());
+        return Flux.fromIterable(chunks);
     }
     
     /**

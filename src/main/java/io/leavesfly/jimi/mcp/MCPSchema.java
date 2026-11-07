@@ -25,15 +25,21 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Tool {
-        /** 工具名称，唯一标识 */
+        /**
+         * 工具名称，唯一标识
+         */
         @JsonProperty("name")
         private String name;
-        
-        /** 工具功能描述 */
+
+        /**
+         * 工具功能描述
+         */
         @JsonProperty("description")
         private String description;
-        
-        /** 输入参数Schema（JSON Schema格式） */
+
+        /**
+         * 输入参数Schema（JSON Schema格式）
+         */
         @JsonProperty("inputSchema")
         private Map<String, Object> inputSchema;
     }
@@ -47,7 +53,9 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ListToolsResult {
-        /** 服务提供的所有工具列表 */
+        /**
+         * 服务提供的所有工具列表
+         */
         @JsonProperty("tools")
         private List<Tool> tools;
     }
@@ -61,11 +69,15 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CallToolResult {
-        /** 返回内容列表（文本、图片、资源等） */
+        /**
+         * 返回内容列表（文本、图片、资源等）
+         */
         @JsonProperty("content")
         private List<Content> content;
-        
-        /** 是否为错误结果 */
+
+        /**
+         * 是否为错误结果
+         */
         @JsonProperty("isError")
         private Boolean isError;
     }
@@ -74,7 +86,8 @@ public class MCPSchema {
      * 内容接口
      * 所有内容类型的基础接口，包括文本、图片、嵌入资源等
      */
-    public interface Content {}
+    public interface Content {
+    }
 
     /**
      * 文本内容
@@ -85,12 +98,16 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class TextContent implements Content {
-        /** 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值） */
+        /**
+         * 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值）
+         */
         @Builder.Default
         @JsonProperty("type")
         private String type = "text";
-        
-        /** 文本内容 */
+
+        /**
+         * 文本内容
+         */
         @JsonProperty("text")
         private String text;
     }
@@ -104,16 +121,22 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ImageContent implements Content {
-        /** 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值） */
+        /**
+         * 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值）
+         */
         @Builder.Default
         @JsonProperty("type")
         private String type = "image";
-        
-        /** Base64编码的图片数据 */
+
+        /**
+         * Base64编码的图片数据
+         */
         @JsonProperty("data")
         private String data;
-        
-        /** MIME类型，如image/png、image/jpeg */
+
+        /**
+         * MIME类型，如image/png、image/jpeg
+         */
         @JsonProperty("mimeType")
         private String mimeType;
     }
@@ -127,12 +150,16 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class EmbeddedResource implements Content {
-        /** 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值） */
+        /**
+         * 内容类型标识（@Builder.Default 防止 Lombok 构建时忽略字段初始值）
+         */
         @Builder.Default
         @JsonProperty("type")
         private String type = "resource";
-        
-        /** 资源内容 */
+
+        /**
+         * 资源内容
+         */
         @JsonProperty("resource")
         private ResourceContents resource;
     }
@@ -146,15 +173,21 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ResourceContents {
-        /** 资源URI标识 */
+        /**
+         * 资源URI标识
+         */
         @JsonProperty("uri")
         private String uri;
-        
-        /** MIME类型 */
+
+        /**
+         * MIME类型
+         */
         @JsonProperty("mimeType")
         private String mimeType;
-        
-        /** 二进制数据（Base64编码） */
+
+        /**
+         * 二进制数据（Base64编码）
+         */
         @JsonProperty("blob")
         private String blob;
     }
@@ -168,15 +201,21 @@ public class MCPSchema {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class InitializeResult {
-        /** 服务端支持的协议版本 */
+        /**
+         * 服务端支持的协议版本
+         */
         @JsonProperty("protocolVersion")
         private String protocolVersion;
-        
-        /** 服务端能力声明 */
+
+        /**
+         * 服务端能力声明
+         */
         @JsonProperty("capabilities")
         private Map<String, Object> capabilities;
-        
-        /** 服务端信息 */
+
+        /**
+         * 服务端信息
+         */
         @JsonProperty("serverInfo")
         private Map<String, Object> serverInfo;
     }

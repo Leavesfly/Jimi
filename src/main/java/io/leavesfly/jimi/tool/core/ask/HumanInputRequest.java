@@ -18,37 +18,37 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class HumanInputRequest implements WireMessage {
-    
+
     /**
      * 请求唯一标识
      */
     private String requestId;
-    
+
     /**
      * 提问内容（支持Markdown格式）
      */
     private String question;
-    
+
     /**
      * 提问类型
      */
     private InputType inputType;
-    
+
     /**
      * 选项列表（仅CHOICE类型使用）
      */
     private List<String> choices;
-    
+
     /**
      * 默认值（可选）
      */
     private String defaultValue;
-    
+
     /**
      * 响应处理器（内部使用，不序列化）
      */
     private transient MonoSink<HumanInputResponse> responseSink;
-    
+
     /**
      * 输入类型枚举
      */
@@ -57,23 +57,23 @@ public class HumanInputRequest implements WireMessage {
          * 确认型：满意/需要修改/拒绝
          */
         CONFIRM,
-        
+
         /**
          * 自由输入
          */
         FREE_INPUT,
-        
+
         /**
          * 多选项选择
          */
         CHOICE
     }
-    
+
     @Override
     public String getMessageType() {
         return "HumanInputRequest";
     }
-    
+
     /**
      * 解析人工输入响应
      * 由UI层调用完成异步等待
@@ -83,7 +83,7 @@ public class HumanInputRequest implements WireMessage {
             responseSink.success(response);
         }
     }
-    
+
     /**
      * 创建确认请求
      */
@@ -94,7 +94,7 @@ public class HumanInputRequest implements WireMessage {
                 .inputType(InputType.CONFIRM)
                 .build();
     }
-    
+
     /**
      * 创建自由输入请求
      */
@@ -106,7 +106,7 @@ public class HumanInputRequest implements WireMessage {
                 .defaultValue(defaultValue)
                 .build();
     }
-    
+
     /**
      * 创建选择请求
      */

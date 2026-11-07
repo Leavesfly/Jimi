@@ -60,12 +60,17 @@ public class HttpJsonRpcClient extends AbstractJsonRpcClient {
                 .retrieve()
                 .bodyToMono(JsonRpcMessage.Response.class)
                 .timeout(Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
-                // 服务端返回 202/空体时 response 为 null，需判空避免 NPE
-                .doOnSuccess(response -> log.debug("Received HTTP MCP response: id={}",
-                        response != null ? response.getId() : "<empty>"))
                 .doOnError(error -> log.error("HTTP MCP request failed: {}", error.getMessage()));
 
-        return responseMono.block();
+        JsonRpcMessage.Response response = responseMono.block();
+        if (response == null) {
+            // 服务端返回 202/空体时 block() 为 null，直接上抛会让
+            // AbstractJsonRpcClient 在 response.getError() 处抛 NPE，掩盖真实原因
+            throw new IllegalStateException(
+                    "Empty HTTP MCP response for method=" + method + ", id=" + requestId);
+        }
+        log.debug("Received HTTP MCP response: id={}", response.getId());
+        return response;
     }
 
     @Override

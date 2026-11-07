@@ -1,4 +1,4 @@
-package io.leavesfly.jimi.plugin.installer;
+package io.leavesfly.jimi.common;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

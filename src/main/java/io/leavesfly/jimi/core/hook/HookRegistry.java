@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * Hook 注册管理器
- * 
+ * <p>
  * 职责:
  * - 管理所有 Hook 的注册和生命周期
  * - 根据 Hook 类型组织 Hook
@@ -25,13 +25,13 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class HookRegistry {
-    
+
     @Autowired
     private HookLoader loader;
-    
+
     @Autowired
     private HookExecutor executor;
-    
+
     /**
      * 按类型组织的 Hook 映射
      * Key: HookType, Value: Hook 列表(按优先级排序)
@@ -43,33 +43,49 @@ public class HookRegistry {
      * Key: Hook 名称, Value: HookSpec
      */
     private final Map<String, HookSpec> allHooks = new ConcurrentHashMap<>();
-    
+
     /**
      * 项目目录 (可选)
      */
     private Path projectDirectory;
-    
+    private io.leavesfly.jimi.core.session.SessionResources resources;
+
+    public void bindResources(io.leavesfly.jimi.core.session.SessionResources resources) {
+        if (projectDirectory == null || this.resources != null)
+            throw new IllegalStateException("只能绑定独立会话的 Hook 视图");
+        this.resources = resources;
+    }
+
+    public HookRegistry forProject(Path project) {
+        HookRegistry copy = new HookRegistry();
+        copy.loader = loader;
+        copy.executor = executor;
+        copy.projectDirectory = project;
+        copy.loadAndRegisterHooks();
+        return copy;
+    }
+
     /**
      * 应用启动时自动加载 Hooks
      */
     @PostConstruct
     public void init() {
         log.info("Initializing hook registry...");
-        
+
         try {
             // 确保用户 Hook 目录存在
             loader.ensureUserHooksDirectory();
-            
+
             // 加载并注册 Hooks
             loadAndRegisterHooks();
-            
+
             log.info("Hook registry initialized with {} hooks", allHooks.size());
-            
+
         } catch (Exception e) {
             log.error("Failed to initialize hook registry", e);
         }
     }
-    
+
     /**
      * 设置项目目录
      */
@@ -77,13 +93,13 @@ public class HookRegistry {
         this.projectDirectory = projectDir;
         log.debug("Project directory set to: {}", projectDir);
     }
-    
+
     /**
      * 加载并注册所有 Hooks
      */
     public void loadAndRegisterHooks() {
         List<HookSpec> specs = loader.loadAllHooks(projectDirectory);
-        
+
         for (HookSpec spec : specs) {
             try {
                 registerHook(spec);
@@ -91,10 +107,10 @@ public class HookRegistry {
                 log.error("Failed to register hook: {}", spec.getName(), e);
             }
         }
-        
+
         log.info("Loaded {} hooks", allHooks.size());
     }
-    
+
     /**
      * 注册单个 Hook
      */
@@ -102,35 +118,35 @@ public class HookRegistry {
         try {
             // 验证配置
             spec.validate();
-            
+
             // 检查是否已存在
             if (allHooks.containsKey(spec.getName())) {
                 log.warn("Hook '{}' already registered, updating", spec.getName());
                 unregisterHook(spec.getName());
             }
-            
+
             // 添加到总列表
             allHooks.put(spec.getName(), spec);
-            
+
             // 按类型组织（CopyOnWriteArrayList 保证触发遍历与注册/注销并发安全）
             HookType type = spec.getTrigger().getType();
             List<HookSpec> hooks = hooksByType.computeIfAbsent(type, k -> new CopyOnWriteArrayList<>());
             hooks.add(spec);
-            
+
             // 按优先级排序
             hooks.sort(
-                Comparator.comparingInt(HookSpec::getPriority).reversed()
+                    Comparator.comparingInt(HookSpec::getPriority).reversed()
             );
-            
-            log.info("Registered hook: {} (type={}, priority={}, source={})", 
+
+            log.info("Registered hook: {} (type={}, priority={}, source={})",
                     spec.getName(), type, spec.getPriority(), spec.getConfigFilePath());
-            
+
         } catch (Exception e) {
             log.error("Failed to register hook: {}", spec.getName(), e);
             throw new RuntimeException("Failed to register hook: " + spec.getName(), e);
         }
     }
-    
+
     /**
      * 注销 Hook
      */
@@ -145,11 +161,11 @@ public class HookRegistry {
             log.info("Unregistered hook: {}", hookName);
         }
     }
-    
+
     /**
      * 触发指定类型的所有 Hook
-     * 
-     * @param type Hook 类型
+     *
+     * @param type    Hook 类型
      * @param context Hook 上下文
      * @return 异步执行结果
      */
@@ -167,6 +183,7 @@ public class HookRegistry {
      * @return 各 Hook 的执行结果列表
      */
     public Mono<List<HookExecutor.HookResult>> triggerWithResults(HookType type, HookContext context) {
+        context.setResources(resources);
         List<HookSpec> hooks = getHooks(type);
 
         if (hooks.isEmpty()) {
@@ -198,10 +215,10 @@ public class HookRegistry {
                         }))
                 .collectList();
     }
-    
+
     /**
      * 检查 Hook 是否匹配当前上下文
-     *
+     * <p>
      * 支持两种匹配方式（对齐 Claude Code）：
      * 1. matcher 正则表达式匹配（优先）
      * 2. tools 列表匹配（兼容 YAML 配置）
@@ -220,7 +237,7 @@ public class HookRegistry {
         // 检查工具名称列表匹配（兼容 YAML 配置）
         if (trigger.getTools() != null && !trigger.getTools().isEmpty()) {
             if (context.getToolName() == null ||
-                !trigger.getTools().contains(context.getToolName())) {
+                    !trigger.getTools().contains(context.getToolName())) {
                 return false;
             }
         }
@@ -249,7 +266,7 @@ public class HookRegistry {
         // 检查错误模式匹配
         if (trigger.getErrorPattern() != null) {
             if (context.getErrorMessage() == null ||
-                !context.getErrorMessage().matches(trigger.getErrorPattern())) {
+                    !context.getErrorMessage().matches(trigger.getErrorPattern())) {
                 return false;
             }
         }
@@ -269,7 +286,7 @@ public class HookRegistry {
             default -> null;
         };
     }
-    
+
     /**
      * 检查文件是否匹配任意模式
      */
@@ -278,7 +295,7 @@ public class HookRegistry {
         return patterns.stream()
                 .anyMatch(pattern -> matchesPattern(fileName, pattern));
     }
-    
+
     /**
      * 简单的 glob 模式匹配
      */
@@ -299,42 +316,42 @@ public class HookRegistry {
         }
         return fileName.matches(regex.toString());
     }
-    
+
     /**
      * 获取指定类型的所有 Hook
      */
     public List<HookSpec> getHooks(HookType type) {
         return hooksByType.getOrDefault(type, Collections.emptyList());
     }
-    
+
     /**
      * 获取所有 Hook
      */
     public List<HookSpec> getAllHooks() {
         return new ArrayList<>(allHooks.values());
     }
-    
+
     /**
      * 获取 Hook 规范
      */
     public HookSpec getHook(String name) {
         return allHooks.get(name);
     }
-    
+
     /**
      * 检查 Hook 是否存在
      */
     public boolean hasHook(String name) {
         return allHooks.containsKey(name);
     }
-    
+
     /**
      * 获取 Hook 数量
      */
     public int getHookCount() {
         return allHooks.size();
     }
-    
+
     /**
      * 启用 Hook
      */
@@ -345,7 +362,7 @@ public class HookRegistry {
             log.info("Enabled hook: {}", name);
         }
     }
-    
+
     /**
      * 禁用 Hook
      */
@@ -356,23 +373,23 @@ public class HookRegistry {
             log.info("Disabled hook: {}", name);
         }
     }
-    
+
     /**
      * 重新加载所有 Hooks
      */
     public void reloadHooks() {
         log.info("Reloading hooks...");
-        
+
         // 清空现有 Hook
         allHooks.clear();
         hooksByType.clear();
-        
+
         // 重新加载
         loadAndRegisterHooks();
-        
+
         log.info("Reloaded {} hooks", allHooks.size());
     }
-    
+
     /**
      * 获取按类型分组的 Hook 统计
      */

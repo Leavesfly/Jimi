@@ -73,9 +73,13 @@ public class LoopStatus {
      * Loop 类型枚举
      */
     public enum LoopType {
-        /** 按时间间隔重复执行 */
+        /**
+         * 按时间间隔重复执行
+         */
         INTERVAL,
-        /** 目标驱动迭代 */
+        /**
+         * 目标驱动迭代
+         */
         GOAL
     }
 }

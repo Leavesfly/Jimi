@@ -25,12 +25,12 @@ import java.util.stream.Collectors;
 
 /**
  * Hook 执行器
- *
+ * <p>
  * 职责:
  * - 执行 Hook 的脚本或命令
  * - 检查执行条件
  * - 处理异步执行
- *
+ * <p>
  * 对齐 Claude Code 标准:
  * - 通过 stdin 传递 JSON 格式的上下文数据给 hook 脚本
  * - 通过 exit code 控制决策（0=允许, 2=阻塞, 其他=非阻塞错误）
@@ -47,10 +47,14 @@ public class HookExecutor {
     @Autowired
     private ObjectMapper objectMapper;
 
-    /** Exit code 0: 成功，允许操作继续 */
+    /**
+     * Exit code 0: 成功，允许操作继续
+     */
     private static final int EXIT_CODE_SUCCESS = 0;
 
-    /** Exit code 2: 阻塞错误，阻止操作（对齐 Claude Code） */
+    /**
+     * Exit code 2: 阻塞错误，阻止操作（对齐 Claude Code）
+     */
     private static final int EXIT_CODE_BLOCK = 2;
 
     /**
@@ -179,10 +183,11 @@ public class HookExecutor {
     }
 
     private boolean checkScript(HookCondition condition, HookContext context) {
+        Process process = null;
         try {
             Map<String, String> variables = buildVariableMap(context);
             String script = scriptRunner.replaceVariables(condition.getScript(), variables);
-            ProcessBuilder processBuilder = new ProcessBuilder("/bin/bash", "-c", script);
+            ProcessBuilder processBuilder = new ProcessBuilder(io.leavesfly.jimi.common.PlatformCommands.bash(), "-c", script);
             if (context.getWorkDir() != null) {
                 processBuilder.directory(context.getWorkDir().toFile());
             }
@@ -190,7 +195,7 @@ public class HookExecutor {
             processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             processBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
 
-            Process process = processBuilder.start();
+            process = startProcess(processBuilder, context);
             boolean completed = process.waitFor(5, TimeUnit.SECONDS);
 
             if (!completed) {
@@ -201,6 +206,8 @@ public class HookExecutor {
         } catch (Exception e) {
             log.error("Failed to check script condition", e);
             return false;
+        } finally {
+            releaseProcess(process, context);
         }
     }
 
@@ -219,6 +226,7 @@ public class HookExecutor {
      */
     private Mono<HookResult> executeScriptWithResult(HookSpec hook, HookContext context) {
         return Mono.fromCallable(() -> {
+            Process process = null;
             try {
                 ExecutionSpec execution = hook.getExecution();
                 String script = getScriptContent(execution);
@@ -238,13 +246,13 @@ public class HookExecutor {
                     env.put("HOOK_AGENT_NAME", context.getAgentName());
                 }
 
-                ProcessBuilder processBuilder = new ProcessBuilder("/bin/bash", "-c", script);
+                ProcessBuilder processBuilder = new ProcessBuilder(io.leavesfly.jimi.common.PlatformCommands.bash(), "-c", script);
                 if (context.getWorkDir() != null) {
                     processBuilder.directory(context.getWorkDir().toFile());
                 }
                 processBuilder.environment().putAll(env);
 
-                Process process = processBuilder.start();
+                process = startProcess(processBuilder, context);
 
                 // 通过 stdin 传递 JSON 上下文（对齐 Claude Code）
                 writeStdinJson(process, context);
@@ -288,6 +296,8 @@ public class HookExecutor {
             } catch (Exception e) {
                 log.error("Failed to execute hook script: {}", hook.getName(), e);
                 return HookResult.error("Script execution failed: " + e.getMessage());
+            } finally {
+                releaseProcess(process, context);
             }
         });
     }
@@ -336,6 +346,7 @@ public class HookExecutor {
     private Mono<HookResult> executeStep(ExecutionSpec.ExecutionStep step, String hookName,
                                          HookContext context) {
         return Mono.fromCallable(() -> {
+            Process process = null;
             try {
                 String stepDescription = step.getDescription() != null
                         ? step.getDescription() : "unnamed step";
@@ -344,13 +355,13 @@ public class HookExecutor {
                 Map<String, String> variables = buildVariableMap(context);
                 String script = scriptRunner.replaceVariables(step.getScript(), variables);
 
-                ProcessBuilder processBuilder = new ProcessBuilder("/bin/bash", "-c", script);
+                ProcessBuilder processBuilder = new ProcessBuilder(io.leavesfly.jimi.common.PlatformCommands.bash(), "-c", script);
                 if (context.getWorkDir() != null) {
                     processBuilder.directory(context.getWorkDir().toFile());
                 }
                 processBuilder.redirectErrorStream(true);
 
-                Process process = processBuilder.start();
+                process = startProcess(processBuilder, context);
                 // 异步读取输出：同步读取会在进程挂起时阻塞当前线程，使超时检查永远执行不到
                 CompletableFuture<String> outputFuture = readStreamAsync(process.getInputStream());
 
@@ -380,6 +391,8 @@ public class HookExecutor {
             } catch (Exception e) {
                 log.error("Failed to execute step in hook '{}'", hookName, e);
                 return HookResult.error("Step execution failed: " + e.getMessage());
+            } finally {
+                releaseProcess(process, context);
             }
         });
     }
@@ -387,6 +400,20 @@ public class HookExecutor {
     /**
      * 通过 stdin 向 hook 进程传递 JSON 上下文（对齐 Claude Code）
      */
+    private Process startProcess(ProcessBuilder builder, HookContext context) throws java.io.IOException {
+        if (context.getResources() != null && context.getResources().isCancelled())
+            throw new java.io.IOException("任务已取消");
+        Process process = builder.start();
+        if (context.getResources() != null) context.getResources().track(process);
+        return process;
+    }
+
+    private void releaseProcess(Process process, HookContext context) {
+        if (process == null) return;
+        io.leavesfly.jimi.core.session.SessionResources.terminate(process);
+        if (context.getResources() != null && !process.isAlive()) context.getResources().untrack(process);
+    }
+
     private void writeStdinJson(Process process, HookContext context) {
         try {
             Map<String, Object> stdinData = context.toStdinJson();

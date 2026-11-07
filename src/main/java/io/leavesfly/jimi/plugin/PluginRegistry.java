@@ -14,13 +14,7 @@ import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -47,7 +41,9 @@ import java.util.concurrent.atomic.AtomicReference;
 @DependsOn({"skillRegistry", "hookRegistry", "customCommandRegistry"})
 public class PluginRegistry {
 
-    /** 当前 Jimi 版本（从配置注入，用于插件兼容性校验） */
+    /**
+     * 当前 Jimi 版本（从配置注入，用于插件兼容性校验）
+     */
     @Value("${jimi.version:0.1.0}")
     private String jimiVersion;
 
@@ -85,6 +81,38 @@ public class PluginRegistry {
      * <p>使用 {@link AtomicReference} 保证可见性与无锁更新。
      */
     private final AtomicReference<Path> currentProjectDir = new AtomicReference<>();
+
+    /**
+     * 项目独立的扩展图；仅共享加载器，不向应用级注册表写入项目定义。
+     */
+    public PluginRegistry forProject(Path project,
+                                     io.leavesfly.jimi.skill.SkillRegistry skills,
+                                     io.leavesfly.jimi.core.hook.HookRegistry hooks,
+                                     io.leavesfly.jimi.command.custom.CustomCommandRegistry commands,
+                                     io.leavesfly.jimi.core.agent.AgentRegistry agents) {
+        PluginRegistry copy = new PluginRegistry();
+        copy.pluginLoader = pluginLoader;
+        copy.jimiVersion = jimiVersion;
+        copy.mcpModuleAdapter = mcpModuleAdapter.isolated();
+        java.util.List<io.leavesfly.jimi.plugin.dispatcher.PluginModuleAdapter> adapters = new java.util.ArrayList<>();
+        for (var adapter : pluginDispatcher.getAdapters()) {
+            if (adapter instanceof io.leavesfly.jimi.plugin.dispatcher.SkillModuleAdapter a)
+                adapters.add(a.forRegistry(skills));
+            else if (adapter instanceof io.leavesfly.jimi.plugin.dispatcher.HookModuleAdapter a)
+                adapters.add(a.forRegistry(hooks));
+            else if (adapter instanceof io.leavesfly.jimi.plugin.dispatcher.CommandModuleAdapter a)
+                adapters.add(a.forRegistry(commands));
+            else if (adapter instanceof io.leavesfly.jimi.plugin.dispatcher.AgentModuleAdapter a)
+                adapters.add(a.forRegistry(agents));
+            else if (adapter instanceof io.leavesfly.jimi.plugin.dispatcher.McpModuleAdapter)
+                adapters.add(copy.mcpModuleAdapter);
+            else throw new IllegalStateException("扩展 Adapter 必须声明工作区作用域: " + adapter.getModuleName());
+        }
+        copy.pluginDispatcher = new io.leavesfly.jimi.plugin.dispatcher.PluginDispatcher(adapters);
+        copy.initialize();
+        copy.loadProjectPlugins(project);
+        return copy;
+    }
 
     /**
      * 启动时加载 CLASSPATH + USER 两层插件。
@@ -379,16 +407,24 @@ public class PluginRegistry {
      */
     public static final class PluginState {
 
-        /** 插件规范 */
+        /**
+         * 插件规范
+         */
         public final PluginSpec spec;
 
-        /** 是否启用 */
+        /**
+         * 是否启用
+         */
         public final boolean enabled;
 
-        /** 加载结果（仅启用时非 null） */
+        /**
+         * 加载结果（仅启用时非 null）
+         */
         public final PluginLoadResult loadResult;
 
-        /** 拒绝加载的原因（例如兼容性不匹配） */
+        /**
+         * 拒绝加载的原因（例如兼容性不匹配）
+         */
         public final String rejectReason;
 
         private PluginState(PluginSpec spec, boolean enabled,

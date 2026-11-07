@@ -2,16 +2,14 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.memory.MemoryManager;
 import io.leavesfly.jimi.memory.MemorySearcher;
 import io.leavesfly.jimi.memory.MemoryStore;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 /**
@@ -61,7 +59,7 @@ public class MemoryCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (!memoryManager.getConfig().isEnabled()) {
             out.printWarning("记忆系统未启用。请在 config.yml 中设置 memory.enabled: true");
@@ -97,7 +95,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 显示记忆摘要（默认行为）
      */
-    private void showMemorySummary(OutputFormatter out, String workDirPath) {
+    private void showMemorySummary(CommandOutput out, String workDirPath) {
         out.println();
         out.printSuccess("📝 项目记忆摘要");
         out.println();
@@ -128,7 +126,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 显示完整 MEMORY.md 内容
      */
-    private void showFullMemory(OutputFormatter out, String workDirPath) {
+    private void showFullMemory(CommandOutput out, String workDirPath) {
         out.println();
         String memory = memoryManager.readMemory(workDirPath);
         if (memory.isEmpty()) {
@@ -142,7 +140,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 列出所有 Topic 文件
      */
-    private void showTopics(OutputFormatter out, String workDirPath) {
+    private void showTopics(CommandOutput out, String workDirPath) {
         out.println();
         MemoryStore store = memoryManager.getOrCreateStore(workDirPath);
         List<String> topics = store.listTopics();
@@ -164,7 +162,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 搜索历史会话记录（搜索所有工作目录的会话）
      */
-    private void searchHistory(OutputFormatter out, CommandContext context, String workDirPath) {
+    private void searchHistory(CommandOutput out, CommandContext context, String workDirPath) {
         String query = buildQueryFromArgs(context, 1);
         if (query.isEmpty()) {
             out.printError("请提供搜索关键词: /memory search <query>");
@@ -193,7 +191,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 写入记忆
      */
-    private void writeMemory(OutputFormatter out, CommandContext context, String workDirPath) {
+    private void writeMemory(CommandOutput out, CommandContext context, String workDirPath) {
         if (context.getArgCount() < 3) {
             out.printError("用法: /memory write <section> <content>");
             out.println("  示例: /memory write \"User Preferences\" 用户偏好使用中文回复");
@@ -212,7 +210,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 清空记忆
      */
-    private void clearMemory(OutputFormatter out, String workDirPath) {
+    private void clearMemory(CommandOutput out, String workDirPath) {
         memoryManager.overwriteMemory(workDirPath, "");
         out.println();
         out.printSuccess("✅ 记忆已清空");
@@ -222,7 +220,7 @@ public class MemoryCommandHandler implements CommandHandler {
     /**
      * 显示帮助信息
      */
-    private void showHelp(OutputFormatter out) {
+    private void showHelp(CommandOutput out) {
         out.println();
         out.printSuccess("📝 /memory 命令帮助");
         out.println();

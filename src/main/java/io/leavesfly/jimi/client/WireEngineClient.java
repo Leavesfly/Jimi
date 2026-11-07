@@ -1,23 +1,13 @@
 package io.leavesfly.jimi.client;
 
-import io.leavesfly.jimi.config.info.ShellUIConfig;
-import io.leavesfly.jimi.config.info.ThemeConfig;
 import io.leavesfly.jimi.core.JimiEngine;
-import io.leavesfly.jimi.core.session.Session;
 import io.leavesfly.jimi.core.session.SessionManager;
 import io.leavesfly.jimi.llm.message.ContentPart;
 import io.leavesfly.jimi.llm.message.TextPart;
 import io.leavesfly.jimi.tool.ToolResult;
 import io.leavesfly.jimi.wire.Wire;
 import io.leavesfly.jimi.wire.message.WireMessage;
-import io.leavesfly.jimi.wire.message.request.ContextQueryRequest;
-import io.leavesfly.jimi.wire.message.request.RunCommandRequest;
-import io.leavesfly.jimi.wire.message.request.RuntimeInfoQueryRequest;
-import io.leavesfly.jimi.wire.message.request.SessionResetRequest;
-import io.leavesfly.jimi.wire.message.request.ToolExecuteRequest;
-import io.leavesfly.jimi.wire.message.request.ThemeUpdateRequest;
-import io.leavesfly.jimi.wire.message.request.ToolNamesQueryRequest;
-import io.leavesfly.jimi.wire.message.request.ToolQueryRequest;
+import io.leavesfly.jimi.wire.message.request.*;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -44,8 +34,6 @@ public class WireEngineClient implements EngineClient {
     private final String agentName;
     private final String modelName;
     private final Path workDir;
-    private final ShellUIConfig shellUIConfig;
-    private final ThemeConfig themeConfig;
     private final boolean yoloMode;
 
     // ==================== 会话管理 ====================
@@ -69,30 +57,11 @@ public class WireEngineClient implements EngineClient {
         this.agentName = engine.getAgent() != null ? engine.getAgent().getName() : "default";
         this.modelName = engine.getModel();
         this.workDir = engine.getRuntime().getWorkDir();
-        this.shellUIConfig = engine.getRuntime().getConfig().getShellUI();
-        this.themeConfig = resolveTheme(shellUIConfig);
         this.yoloMode = engine.getRuntime().isYoloMode();
         this.sessionId = engine.getRuntime().getSessionId();
 
         log.info("WireEngineClient initialized: agent={}, model={}, workDir={}, sessionId={}",
                 agentName, modelName, workDir, sessionId);
-    }
-
-    /**
-     * 解析主题配置
-     */
-    private ThemeConfig resolveTheme(ShellUIConfig uiConfig) {
-        if (uiConfig == null) {
-            return ThemeConfig.defaultTheme();
-        }
-
-        // 如果有自定义主题配置，直接使用
-        if (uiConfig.getTheme() != null) {
-            return uiConfig.getTheme();
-        }
-
-        // 否则根据主题名称获取预设主题
-        return ThemeConfig.getPresetTheme(uiConfig.getThemeName());
     }
 
     // ==================== 初始化时获取的配置（直接返回，无需消息交互） ====================
@@ -113,18 +82,26 @@ public class WireEngineClient implements EngineClient {
     }
 
     @Override
-    public ShellUIConfig getShellUIConfig() {
-        return shellUIConfig;
-    }
-
-    @Override
-    public ThemeConfig getThemeConfig() {
-        return themeConfig;
-    }
-
-    @Override
     public boolean isYoloMode() {
         return yoloMode;
+    }
+
+    @Override
+    public Mono<io.leavesfly.jimi.app.RunSnapshot> submit(String id, List<ContentPart> input) {
+        return wire.request(new io.leavesfly.jimi.wire.message.request.RunControlRequest(
+                io.leavesfly.jimi.wire.message.request.RunControlRequest.Action.SUBMIT, id, input));
+    }
+
+    @Override
+    public Mono<io.leavesfly.jimi.app.RunSnapshot> cancel(String id) {
+        return wire.request(new io.leavesfly.jimi.wire.message.request.RunControlRequest(
+                io.leavesfly.jimi.wire.message.request.RunControlRequest.Action.CANCEL, id, null));
+    }
+
+    @Override
+    public Mono<io.leavesfly.jimi.app.RunSnapshot> queryRun() {
+        return wire.request(new io.leavesfly.jimi.wire.message.request.RunControlRequest(
+                io.leavesfly.jimi.wire.message.request.RunControlRequest.Action.QUERY, null, null));
     }
 
     // ==================== 运行时操作（通过Wire消息驱动） ====================
@@ -189,29 +166,7 @@ public class WireEngineClient implements EngineClient {
         return wire.request(new SessionResetRequest());
     }
 
-    @Override
-    public void updateTheme(String themeName, ThemeConfig themeConfig) {
-        wire.request(new ThemeUpdateRequest(themeName, themeConfig)).block();
-    }
-
     // ==================== 会话管理 ====================
-
-    @Override
-    public Mono<Void> newSession() {
-        return Mono.defer(() -> {
-            // 创建新会话
-            Session newSession = sessionManager.createSession(workDir);
-            this.sessionId = newSession.getId();
-
-            // 通过Wire请求重置上下文
-            return wire.request(new SessionResetRequest())
-                    .doOnSuccess(v -> {
-                        // 重置 Wire（创建新的 Sink）
-                        wire.reset();
-                        log.info("New session created: {}", sessionId);
-                    });
-        });
-    }
 
     @Override
     public String getSessionId() {

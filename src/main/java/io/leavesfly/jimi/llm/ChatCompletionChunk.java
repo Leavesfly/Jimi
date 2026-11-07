@@ -14,42 +14,42 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatCompletionChunk {
-    
+
     /**
      * 块类型
      */
     private ChunkType type;
-    
+
     /**
      * 内容增量（对于content类型）
      */
     private String contentDelta;
-    
+
     /**
      * 是否为推理内容（思考过程）
      */
     private boolean isReasoning;
-    
+
     /**
      * 工具调用ID（对于tool_call类型）
      */
     private String toolCallId;
-    
+
     /**
      * 函数名（对于tool_call类型）
      */
     private String functionName;
-    
+
     /**
      * 函数参数增量（对于tool_call类型）
      */
     private String argumentsDelta;
-    
+
     /**
      * Token使用统计（仅在done块中）
      */
     private ChatCompletionResult.Usage usage;
-    
+
     /**
      * 块类型枚举
      */
@@ -63,12 +63,12 @@ public class ChatCompletionChunk {
          * 推理内容
          */
         REASONING,
-        
+
         /**
          * 工具调用
          */
         TOOL_CALL,
-        
+
         /**
          * 完成
          */

@@ -1,23 +1,16 @@
 package io.leavesfly.jimi.tool;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
+import io.leavesfly.jimi.core.permission.ToolInvocation;
+import io.leavesfly.jimi.core.permission.ToolRisk;
+import io.leavesfly.jimi.exception.ToolExecutionException;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
-import io.leavesfly.jimi.exception.ToolExecutionException;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 工具注册表
@@ -25,16 +18,27 @@ import java.util.*;
  * <p>
  * 注意：ToolRegistry 不是 Spring Bean，每个 JimiEngine 实例都有自己的 ToolRegistry
  * 因为不同的 Engine 可能有不同的工具配置和运行时参数
+ * <p>
+ * JSON Schema 的生成规则已拆到 {@link ToolSchemaGenerator}：注册表只管
+ * “有哪些工具、怎么执行”，不再兼管反射翻译细节。
  */
 @Slf4j
 public class ToolRegistry {
 
     private final Map<String, Tool<?>> tools;
     private final ObjectMapper objectMapper;
+    private final ToolSchemaGenerator schemaGenerator;
+    private java.util.function.BiFunction<String, String, Mono<ToolResult>> checkedExecutor;
+
+    public void setCheckedExecutor(java.util.function.BiFunction<String, String, Mono<ToolResult>> executor) {
+        this.checkedExecutor = executor;
+    }
 
     public ToolRegistry(ObjectMapper objectMapper) {
-        this.tools = new HashMap<>();
+        // MCP 工具等会在引擎启动后补注册，而工具查找发生在多个反应式线程上
+        this.tools = new ConcurrentHashMap<>();
         this.objectMapper = objectMapper;
+        this.schemaGenerator = new ToolSchemaGenerator(objectMapper);
     }
 
     /**
@@ -63,14 +67,14 @@ public class ToolRegistry {
      * 获取所有工具名称
      */
     public Set<String> getToolNames() {
-        return tools.keySet();
+        return Collections.unmodifiableSet(tools.keySet());
     }
 
     /**
      * 获取所有工具
      */
     public Collection<Tool<?>> getAllTools() {
-        return tools.values();
+        return Collections.unmodifiableCollection(tools.values());
     }
 
     /**
@@ -81,6 +85,76 @@ public class ToolRegistry {
     }
 
     /**
+     * 解析一次工具调用的安全画像（风险等级 + 权限目标 + 变更预览）
+     * <p>
+     * 由 {@code ToolDispatcher} 在真正执行前调用，产物交给
+     * {@link io.leavesfly.jimi.core.permission.PermissionGate} 做决策。
+     * <p>
+     * 未知工具与参数解析失败均返回 {@link ToolInvocation#unknown(String)}，
+     * 它的风险等级是 EXTERNAL（需审批）而不是只读：看不懂的调用宁可多问一句，
+     * 也不能默认放行。
+     *
+     * @param toolName  工具名
+     * @param arguments 原始 JSON 参数
+     */
+    public ToolInvocation describeInvocation(String toolName, String arguments) {
+        Tool<?> tool = tools.get(toolName);
+        if (tool == null) {
+            return ToolInvocation.unknown(toolName);
+        }
+
+        ToolRisk risk = tool.getRisk();
+        List<String> targets = extractTargets(tool, arguments);
+        return new ToolInvocation(toolName, risk, targets, () -> buildPreview(tool, arguments));
+    }
+
+    /**
+     * 从原始 JSON 参数中取出工具声明的权限目标
+     * <p>
+     * 用 JsonNode 而不是反序列化成参数对象：参数结构异常时仍能拿到目标，
+     * 不致于因一个无关字段的反序列化失败就丢掉整个权限目标。
+     */
+    private List<String> extractTargets(Tool<?> tool, String arguments) {
+        List<String> fields = tool.getPermissionTargetFields();
+        if (fields == null || fields.isEmpty() || arguments == null || arguments.isBlank()) {
+            return List.of();
+        }
+
+        try {
+            JsonNode root = objectMapper.readTree(arguments);
+            List<String> targets = new ArrayList<>();
+            for (String field : fields) {
+                JsonNode node = root.get(field);
+                if (node != null && !node.isNull()) {
+                    String value = node.isTextual() ? node.asText() : node.toString();
+                    if (!value.isBlank()) {
+                        targets.add(value);
+                    }
+                }
+            }
+            return targets;
+        } catch (Exception e) {
+            log.debug("Failed to extract permission targets for tool {}", tool.getName(), e);
+            return List.of();
+        }
+    }
+
+    /**
+     * 构建变更预览（惰计算，仅在需要审批时被调用）
+     */
+    @SuppressWarnings("unchecked")
+    private <P> String buildPreview(Tool<?> tool, String arguments) {
+        try {
+            Object params = objectMapper.readValue(arguments, tool.getParamsType());
+            Tool<P> typedTool = (Tool<P>) tool;
+            return typedTool.previewChange((P) params);
+        } catch (Exception e) {
+            log.debug("Failed to build change preview for tool {}", tool.getName(), e);
+            return null;
+        }
+    }
+
+    /**
      * 执行工具调用
      *
      * @param toolName  工具名称
@@ -88,7 +162,14 @@ public class ToolRegistry {
      * @return 工具执行结果
      */
     public Mono<ToolResult> execute(String toolName, String arguments) {
+        return Mono.defer(() -> checkedExecutor == null
+                ? executeRaw(toolName, arguments) : checkedExecutor.apply(toolName, arguments));
+    }
 
+    /**
+     * 仅由已完成权限判定的调度器调用。
+     */
+    public Mono<ToolResult> executeRaw(String toolName, String arguments) {
         return Mono.defer(() -> {
             Optional<Tool<?>> toolOpt = getTool(toolName);
             if (toolOpt.isEmpty()) {
@@ -103,7 +184,8 @@ public class ToolRegistry {
             String effectiveArguments = arguments;
             try {
 
-                log.info("Parsed parameters after for {}: {}", toolName, effectiveArguments);
+                // 参数体可能是整个文件内容（如 WriteFile），不宜在 INFO 级别全文落盘
+                log.debug("Executing tool {} with arguments: {}", toolName, effectiveArguments);
 
                 Object params = objectMapper.readValue(effectiveArguments, tool.getParamsType());
 
@@ -176,271 +258,9 @@ public class ToolRegistry {
         }
 
         for (Tool<?> tool : toolsToInclude) {
-            schemas.add(generateToolSchema(tool));
+            schemas.add(schemaGenerator.generateToolSchema(tool));
         }
 
         return schemas;
-    }
-
-    /**
-     * 生成单个工具的 JSON Schema
-     */
-    private JsonNode generateToolSchema(Tool<?> tool) {
-        ObjectNode schema = objectMapper.createObjectNode();
-        schema.put("type", "function");
-
-        ObjectNode function = objectMapper.createObjectNode();
-        function.put("name", tool.getName());
-        function.put("description", tool.getDescription());
-
-        // 优先使用工具提供的自定义参数 schema（如 MCP 工具的 inputSchema）
-        JsonNode customParametersSchema = tool.getCustomParametersSchema();
-        if (customParametersSchema != null) {
-            function.set("parameters", customParametersSchema);
-        } else {
-            // 回退到基于反射的自动生成
-            function.set("parameters", generateParametersSchemaByReflection(tool.getParamsType()));
-        }
-
-        schema.set("function", function);
-
-        return schema;
-    }
-
-    /**
-     * 通过反射生成参数的 JSON Schema
-     * 分析 paramsType 类的字段，生成对应的 JSON Schema 定义
-     *
-     * @param paramsType 参数类型
-     * @return 参数的 JSON Schema 节点
-     */
-    private ObjectNode generateParametersSchemaByReflection(Class<?> paramsType) {
-        ObjectNode parameters = objectMapper.createObjectNode();
-        parameters.put("type", "object");
-
-        ObjectNode properties = objectMapper.createObjectNode();
-        ArrayNode required = objectMapper.createArrayNode();
-
-        if (paramsType != null) {
-            for (Field field : paramsType.getDeclaredFields()) {
-                // 跳过静态字段和合成字段
-                if (Modifier.isStatic(field.getModifiers())) {
-                    continue;
-                }
-
-                String propName = field.getName();
-                JsonProperty jp = field.getAnnotation(JsonProperty.class);
-                if (jp != null && !jp.value().isEmpty()) {
-                    propName = jp.value();
-                }
-
-                ObjectNode propSchema = objectMapper.createObjectNode();
-
-                // 生成字段的 schema（支持泛型类型）
-                generateFieldSchema(field, propSchema);
-
-                // 提取参数描述信息
-                String description = extractFieldDescription(field);
-                if (description != null && !description.isEmpty()) {
-                    propSchema.put("description", description);
-                }
-
-                properties.set(propName, propSchema);
-
-                // 只有非 @Builder.Default 的字段才是必需的
-                // 简化处理：如果是基本类型且没有默认值注解，则为必需
-                if (!hasBuilderDefault(paramsType, field.getName())) {
-                    required.add(propName);
-                }
-            }
-        }
-
-        parameters.set("properties", properties);
-        if (required.size() > 0) {
-            parameters.set("required", required);
-        }
-
-        return parameters;
-    }
-
-    /**
-     * 判断字段是否由 Lombok @Builder.Default 提供初始值
-     * <p>
-     * @Builder.Default 是 SOURCE 保留注解，运行时反射读取永远为 false，
-     * 导致所有字段都被误标为 required。改为探测 Lombok 为该字段
-     * 生成的私有静态方法 {@code $default$<fieldName>()} 来判断。
-     *
-     * @param owner     字段所属类
-     * @param fieldName 字段名
-     * @return 是否存在 @Builder.Default 默认值
-     */
-    private static boolean hasBuilderDefault(Class<?> owner, String fieldName) {
-        try {
-            owner.getDeclaredMethod("$default$" + fieldName);
-            return true;
-        } catch (ReflectiveOperationException e) {
-            return false;
-        }
-    }
-
-    /**
-     * 提取字段的描述信息
-     * 优先级：@JsonPropertyDescription > Javadoc 注释
-     */
-    private String extractFieldDescription(Field field) {
-        // 尝试从 @JsonPropertyDescription 注解获取
-        JsonPropertyDescription desc =
-                field.getAnnotation(JsonPropertyDescription.class);
-        if (desc != null && !desc.value().isEmpty()) {
-            return desc.value();
-        }
-
-        // 未来可以扩展支持其他方式（如自定义注解）
-        return null;
-    }
-
-    /**
-     * 将 Java 类型映射到 JSON Schema 类型
-     *
-     * @param type Java 类型
-     * @return JSON Schema 类型字符串，如果需要特殊处理则返回 null
-     */
-    private String mapJavaTypeToJsonType(Class<?> type) {
-        if (type == String.class) {
-            return "string";
-        } else if (type == Integer.class || type == int.class) {
-            return "integer";
-        } else if (type == Long.class || type == long.class) {
-            return "integer";
-        } else if (type == Boolean.class || type == boolean.class) {
-            return "boolean";
-        } else if (type == Double.class || type == double.class) {
-            return "number";
-        } else if (type == Float.class || type == float.class) {
-            return "number";
-        }
-        return null;
-    }
-
-    /**
-     * 生成字段的 JSON Schema
-     * 支持基本类型、List 和嵌套对象
-     *
-     * @param field      字段
-     * @param propSchema Schema 节点
-     */
-    private void generateFieldSchema(Field field, ObjectNode propSchema) {
-        Class<?> fieldType = field.getType();
-
-        // 使用公共方法处理基本类型
-        String jsonType = mapJavaTypeToJsonType(fieldType);
-        if (jsonType != null) {
-            propSchema.put("type", jsonType);
-            return;
-        }
-
-        // 处理 List 类型，解析泛型参数
-        if (List.class.isAssignableFrom(fieldType)) {
-            propSchema.put("type", "array");
-
-            // 获取泛型参数
-            Type genericType = field.getGenericType();
-            if (genericType instanceof ParameterizedType) {
-                ParameterizedType paramType = (ParameterizedType) genericType;
-                Type[] typeArgs = paramType.getActualTypeArguments();
-
-                if (typeArgs.length > 0 && typeArgs[0] instanceof Class) {
-                    Class<?> itemType = (Class<?>) typeArgs[0];
-                    ObjectNode itemsSchema = objectMapper.createObjectNode();
-
-                    // 递归生成 items schema
-                    generateTypeSchema(itemType, itemsSchema);
-
-                    propSchema.set("items", itemsSchema);
-                } else {
-                    // 无法解析泛型参数，默认为 string
-                    ObjectNode itemsSchema = objectMapper.createObjectNode();
-                    itemsSchema.put("type", "string");
-                    propSchema.set("items", itemsSchema);
-                }
-            } else {
-                // 没有泛型信息，默认为 string
-                ObjectNode itemsSchema = objectMapper.createObjectNode();
-                itemsSchema.put("type", "string");
-                propSchema.set("items", itemsSchema);
-            }
-        } else {
-            // 其他复杂类型，尝试生成对象 schema
-            generateTypeSchema(fieldType, propSchema);
-        }
-    }
-
-    /**
-     * 生成类型的 JSON Schema
-     * 处理基本类型和嵌套对象
-     *
-     * @param type   类型
-     * @param schema Schema 节点
-     */
-    private void generateTypeSchema(Class<?> type, ObjectNode schema) {
-        // 使用公共方法处理基本类型
-        String jsonType = mapJavaTypeToJsonType(type);
-        if (jsonType != null) {
-            schema.put("type", jsonType);
-            return;
-        }
-
-        // 处理枚举类型
-        if (type.isEnum()) {
-            schema.put("type", "string");
-            ArrayNode enumValues = objectMapper.createArrayNode();
-            for (Object constant : type.getEnumConstants()) {
-                enumValues.add(constant.toString());
-            }
-            schema.set("enum", enumValues);
-        } else {
-            // 处理嵌套对象
-            schema.put("type", "object");
-
-            ObjectNode properties = objectMapper.createObjectNode();
-            ArrayNode required = objectMapper.createArrayNode();
-
-            // 遍历对象的字段
-            for (Field field : type.getDeclaredFields()) {
-                // 跳过静态字段、合成字段
-                if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
-                    continue;
-                }
-
-                // 获取字段名
-                String fieldName = field.getName();
-                JsonProperty jp = field.getAnnotation(JsonProperty.class);
-                if (jp != null && !jp.value().isEmpty()) {
-                    fieldName = jp.value();
-                }
-
-                // 生成字段 schema
-                ObjectNode fieldSchema = objectMapper.createObjectNode();
-                generateFieldSchema(field, fieldSchema);
-
-                // 添加描述
-                String description = extractFieldDescription(field);
-                if (description != null && !description.isEmpty()) {
-                    fieldSchema.put("description", description);
-                }
-
-                properties.set(fieldName, fieldSchema);
-
-                // 判断是否必填
-                if (!hasBuilderDefault(type, field.getName())) {
-                    required.add(fieldName);
-                }
-            }
-
-            schema.set("properties", properties);
-            if (required.size() > 0) {
-                schema.set("required", required);
-            }
-        }
     }
 }

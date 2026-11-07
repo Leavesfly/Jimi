@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 自定义命令加载器
- *
+ * <p>
  * 委托 YamlConfigLoader 实现三层加载（classpath → ~/.jimi/ → project/.jimi/）。
  * 加载后对每个命令配置进行验证，过滤无效配置。
  */

@@ -101,13 +101,7 @@ name: java-dev-kit
 version: 1.2.0
 description: Java 开发者全套扩展（Skills + Hooks + Commands）
 author: jimi-team
-homepage: https://github.com/leavesfly/jimi-plugin-java-dev-kit
-repository: https://github.com/leavesfly/jimi-plugin-java-dev-kit
 license: Apache-2.0
-keywords:
-  - java
-  - maven
-  - spring
 
 # ========== 兼容性约束（Loader 在加载前强校验） ==========
 compatibility:
@@ -133,14 +127,7 @@ provides:
     - code-reviewer
 
 # ========== 默认启用状态 ==========
-defaults:
-  enabled: true                     # 插件级开关
-  modules:                          # 模块级开关
-    skills: true
-    hooks: true
-    commands: true
-    mcp: false                      # 默认不启用 MCP 子模块
-    agents: true
+enabled: true                       # 可选，默认 true；为 false 时插件被加载但不激活
 
 # ========== 运行环境依赖（Loader 在加载前检查） ==========
 requirements:
@@ -152,17 +139,6 @@ requirements:
     - JAVA_HOME
   files:
     - lib/custom-tool.jar           # 相对插件目录；也支持绝对路径
-
-# ========== 插件间依赖（MVP 阶段仅版本校验） ==========
-dependencies:
-  - name: git-toolkit
-    version: ">=0.3.0"
-
-# ========== 生命周期脚本（占位，P2 未实现执行器） ==========
-lifecycle:
-  install: "scripts/install.sh"
-  enable: "scripts/enable.sh"
-  disable: "scripts/disable.sh"
 ```
 
 ### 3.3 字段详解
@@ -172,20 +148,17 @@ lifecycle:
 | `name` | string | ✅ | 插件唯一标识，建议 kebab-case，全局唯一 |
 | `version` | string | ✅ | 语义化版本号，如 `1.2.0` / `0.1.0-SNAPSHOT` |
 | `description` | string | ✅ | 简短描述 |
-| `author` / `homepage` / `repository` / `license` | string | ❌ | 元信息，用于插件市场展示 |
-| `keywords` | list\<string\> | ❌ | 关键词，便于检索 |
+| `author` / `license` | string | ❌ | 元信息，`/plugin info` 会展示 |
 | `compatibility.jimi_version` | string | ❌ | Jimi 版本范围，支持 `>=` / `<=` / `>` / `<` / `=`，逗号分隔多约束 |
 | `compatibility.java_version` | string | ❌ | Java 版本范围，规则同上 |
 | `compatibility.os` | list\<string\> | ❌ | 支持的 OS，取值 `linux` / `mac` / `windows` |
 | `provides.skills/hooks/commands/mcp_servers/agents` | list\<string\> | ❌ | 白名单；**为空/未声明则放行所有** |
-| `defaults.enabled` | bool | ❌ | 默认 `true`；设为 `false` 则插件被加载但不激活 |
-| `defaults.modules.<name>` | bool | ❌ | 默认 `true`；用于细粒度关闭单个模块 |
+| `enabled` | bool | ❌ | 默认 `true`；设为 `false` 则插件被加载但不激活（可被 `/plugin enable` 覆盖） |
 | `requirements.binaries[].name` | string | ❌ | 可执行命令名，默认通过 `command -v` 探测 |
 | `requirements.binaries[].check` | string | ❌ | 自定义 Shell 探测命令，返回码 0 视为通过 |
 | `requirements.binaries[].install_hint` | string | ❌ | 失败时展示给用户的安装指引 |
 | `requirements.env_vars` | list\<string\> | ❌ | 必需的环境变量名，不存在或为空即失败 |
 | `requirements.files` | list\<string\> | ❌ | 必需文件，相对路径相对插件目录，绝对路径直接查找 |
-| `dependencies[].name` / `.version` | string | ❌ | 依赖的其他插件（当前仅做版本校验） |
 
 ### 3.4 校验失败的行为
 
@@ -706,7 +679,8 @@ fixture 位于 `src/test/resources/plugins/hello-world/`，涵盖 5 种扩展点
 | 分发器 | `io.leavesfly.jimi.plugin.dispatcher.PluginDispatcher` |
 | 5 个 Adapter | `io.leavesfly.jimi.plugin.dispatcher.{Skill,Hook,Command,Mcp,Agent}ModuleAdapter` |
 | 门面 | `io.leavesfly.jimi.plugin.PluginRegistry` |
-| 安装器 | `io.leavesfly.jimi.plugin.installer.{PluginInstaller,ArchiveInstaller}` |
+| 安装器 | `io.leavesfly.jimi.plugin.installer.PluginInstaller` |
+| 归档底座（下载/解压/拷贝） | `io.leavesfly.jimi.common.ArchiveInstaller`（与 `SkillsInstaller` 共用） |
 | CLI 命令 | `io.leavesfly.jimi.plugin.command.PluginCommandHandler` |
 | 版本范围工具 | `io.leavesfly.jimi.plugin.util.VersionRange` |
 

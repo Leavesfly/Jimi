@@ -16,12 +16,12 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TodoUpdateMessage implements WireMessage {
-    
+
     /**
      * 待办事项列表
      */
     private List<TodoItem> todos;
-    
+
     /**
      * 统计信息
      */
@@ -31,12 +31,12 @@ public class TodoUpdateMessage implements WireMessage {
     private int doneCount;
     private int cancelledCount;
     private int errorCount;
-    
+
     @Override
     public String getMessageType() {
         return "todo_update";
     }
-    
+
     /**
      * 待办事项
      */

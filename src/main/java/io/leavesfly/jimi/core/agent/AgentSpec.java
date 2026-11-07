@@ -1,12 +1,11 @@
 package io.leavesfly.jimi.core.agent;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.leavesfly.jimi.team.TeamSpec;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
- import io.leavesfly.jimi.team.TeamSpec;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -36,26 +35,26 @@ public class AgentSpec {
      */
     @JsonProperty("description")
     private String description;
-    
+
     /**
      * 系统提示词文件路径（相对于agent.yaml的路径）
      */
     @JsonProperty("system_prompt_path")
     private Path systemPromptPath;
-    
+
     /**
      * 系统提示词参数（用于模板替换）
      */
     @JsonProperty("system_prompt_args")
     @Builder.Default
     private Map<String, String> systemPromptArgs = new HashMap<>();
-    
+
     /**
      * 工具列表（格式：module:ClassName）
      */
     @JsonProperty("tools")
     private List<String> tools;
-    
+
     /**
      * 排除的工具列表（Jimi 原生命名）
      */
@@ -83,14 +82,14 @@ public class AgentSpec {
      */
     @JsonProperty("inlineSystemPrompt")
     private String inlineSystemPrompt;
-    
+
     /**
      * 指定的模型名称（可选）
      * 如果设置，则优先使用此模型，否则使用全局配置的默认模型
      */
     @JsonProperty("model")
     private String model;
-    
+
     /**
      * 子Agent配置
      */

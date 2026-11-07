@@ -1,5 +1,6 @@
 package io.leavesfly.jimi.ui.shell;
 
+import io.leavesfly.jimi.client.EngineClient;
 import io.leavesfly.jimi.command.CommandRegistry;
 import io.leavesfly.jimi.config.info.ShellUIConfig;
 import io.leavesfly.jimi.config.info.ThemeConfig;
@@ -14,15 +15,13 @@ import io.leavesfly.jimi.ui.shell.input.ShellShortcutProcessor;
 import io.leavesfly.jimi.ui.shell.jline.JimiCompleter;
 import io.leavesfly.jimi.ui.shell.jline.JimiHighlighter;
 import io.leavesfly.jimi.ui.shell.jline.JimiParser;
-import io.leavesfly.jimi.ui.shell.output.AssistantTextRenderer;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
-import io.leavesfly.jimi.ui.shell.output.SpinnerManager;
-import io.leavesfly.jimi.ui.shell.output.ToolVisualization;
-import io.leavesfly.jimi.ui.shell.output.WelcomeRenderer;
+import io.leavesfly.jimi.ui.shell.output.*;
 import io.leavesfly.jimi.ui.shell.style.PromptBuilder;
-import io.leavesfly.jimi.client.EngineClient;
 import lombok.extern.slf4j.Slf4j;
-import org.jline.reader.*;
+import org.jline.reader.EndOfFileException;
+import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 import org.springframework.context.ApplicationContext;
@@ -32,7 +31,9 @@ import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -96,10 +97,10 @@ public class ShellUI implements AutoCloseable {
         this.currentStatus = new AtomicReference<>("ready");
 
         // 初始化阶段：直接从EngineClient获取配置（无需消息交互）
-        this.uiConfig = engineClient.getShellUIConfig();
+        this.uiConfig = applicationContext.getBean(io.leavesfly.jimi.config.JimiConfig.class).getShellUI();
 
         // 初始化主题
-        this.theme = engineClient.getThemeConfig();
+        this.theme = uiConfig.getTheme() != null ? uiConfig.getTheme() : ThemeConfig.getPresetTheme(uiConfig.getThemeName());
 
         // 初始化 Terminal
         this.terminal = TerminalBuilder.builder().system(true).encoding("UTF-8").build();
@@ -171,7 +172,8 @@ public class ShellUI implements AutoCloseable {
      * 注册所有输入处理器
      */
     private void registerInputProcessors() {
-        inputProcessors.add(new MetaCommandProcessor(commandRegistry));
+        inputProcessors.add(new MetaCommandProcessor(commandRegistry,
+                applicationContext.getBean(io.leavesfly.jimi.app.CommandService.class)));
         inputProcessors.add(new ShellShortcutProcessor());
         inputProcessors.add(new AgentCommandProcessor());
 
@@ -332,8 +334,7 @@ public class ShellUI implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
-        // 停止所有运行中的 loop/goal 循环，避免线程泄漏阻止进程退出
-        stopActiveLoops();
+        // 视图只关闭自己的渲染资源，会话及 Loop/Goal 生命周期由应用服务管理。
 
         spinnerManager.stop();
         if (wireSubscription != null) {

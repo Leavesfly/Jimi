@@ -20,10 +20,14 @@ import reactor.core.publisher.Sinks;
 @Slf4j
 public class WireImpl implements Wire {
 
-    /** 下行消息通道（Engine → Client） */
+    /**
+     * 下行消息通道（Engine → Client）
+     */
     private final Sinks.Many<WireMessage> messageSink;
 
-    /** 上行请求通道（Client → Engine） */
+    /**
+     * 上行请求通道（Client → Engine）
+     */
     private final Sinks.Many<WireRequest<?>> requestSink;
 
     public WireImpl() {
@@ -32,18 +36,21 @@ public class WireImpl implements Wire {
     }
 
     private Sinks.Many<WireMessage> createMessageSink() {
-        return Sinks.many().multicast().onBackpressureBuffer();
+        return Sinks.many().multicast().onBackpressureBuffer(4096, false);
     }
 
     private Sinks.Many<WireRequest<?>> createRequestSink() {
-        return Sinks.many().multicast().onBackpressureBuffer();
+        return Sinks.many().multicast().onBackpressureBuffer(4096, false);
     }
 
     // ==================== 下行通道 ====================
 
     @Override
-    public void send(WireMessage message) {
-        messageSink.tryEmitNext(message);
+    public synchronized void send(WireMessage message) {
+        Sinks.EmitResult result = messageSink.tryEmitNext(message);
+        if (result.isFailure()) {
+            throw new IllegalStateException("事件发送失败: " + result);
+        }
     }
 
     @Override
@@ -55,9 +62,13 @@ public class WireImpl implements Wire {
 
     @Override
     public <R> Mono<R> request(WireRequest<R> request) {
-        log.debug("Sending wire request: {}", request.getMessageType());
-        requestSink.tryEmitNext(request);
-        return request.getResponseMono();
+        return Mono.defer(() -> {
+            synchronized (this) {
+                Sinks.EmitResult result = requestSink.tryEmitNext(request);
+                if (result.isFailure()) request.fail(new IllegalStateException("请求发送失败: " + result));
+            }
+            return request.getResponseMono();
+        });
     }
 
     @Override
@@ -68,7 +79,8 @@ public class WireImpl implements Wire {
     // ==================== 生命周期 ====================
 
     @Override
-    public void complete() {
+    public synchronized void complete() {
+        requestSink.tryEmitComplete();
         messageSink.tryEmitComplete();
     }
 

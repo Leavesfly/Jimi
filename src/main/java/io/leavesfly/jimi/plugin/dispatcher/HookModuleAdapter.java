@@ -35,7 +35,9 @@ import java.util.List;
 @Component
 public class HookModuleAdapter implements PluginModuleAdapter {
 
-    /** 子目录名约定 */
+    /**
+     * 子目录名约定
+     */
     public static final String SUBDIR = "hooks";
 
     @Autowired
@@ -43,6 +45,13 @@ public class HookModuleAdapter implements PluginModuleAdapter {
 
     @Autowired
     private HookRegistry hookRegistry;
+
+    public HookModuleAdapter forRegistry(HookRegistry registry) {
+        HookModuleAdapter copy = new HookModuleAdapter();
+        copy.yamlConfigLoader = yamlConfigLoader;
+        copy.hookRegistry = registry;
+        return copy;
+    }
 
     @Override
     public String getModuleName() {

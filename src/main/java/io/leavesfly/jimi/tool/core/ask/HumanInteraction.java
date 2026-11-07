@@ -2,8 +2,6 @@ package io.leavesfly.jimi.tool.core.ask;
 
 import io.leavesfly.jimi.wire.Wire;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -19,10 +17,8 @@ import java.util.UUID;
  * - 支持多种交互类型（确认、自由输入、选择）
  */
 @Slf4j
-@Component
 public class HumanInteraction {
 
-    @Autowired
     private final Wire wire;
 
     public HumanInteraction(Wire wire) {

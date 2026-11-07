@@ -35,21 +35,35 @@ import java.util.stream.Stream;
 @Component
 public class AgentModuleAdapter implements PluginModuleAdapter {
 
-    /** 模块名（对应 plugin.yaml 里的 defaults.modules.agents） */
+    /**
+     * 模块名（对应 plugin.yaml 里的 defaults.modules.agents）
+     */
     public static final String MODULE_NAME = "agents";
 
-    /** Agent 子目录名 */
+    /**
+     * Agent 子目录名
+     */
     private static final String AGENTS_SUBDIR = "agents";
 
-    /** Agent 定义文件名（Jimi 原生格式） */
+    /**
+     * Agent 定义文件名（Jimi 原生格式）
+     */
     private static final String AGENT_YAML = "agent.yaml";
 
-    /** Agent 定义文件名（Claude Code 格式） */
+    /**
+     * Agent 定义文件名（Claude Code 格式）
+     */
     private static final String AGENT_MD = "agent.md";
 
     @Lazy
     @Autowired
     private AgentRegistry agentRegistry;
+
+    public AgentModuleAdapter forRegistry(AgentRegistry registry) {
+        AgentModuleAdapter copy = new AgentModuleAdapter();
+        copy.agentRegistry = registry;
+        return copy;
+    }
 
     /**
      * 每个插件已注册的 agent.yaml 文件清单。
@@ -85,9 +99,9 @@ public class AgentModuleAdapter implements PluginModuleAdapter {
 
         try (Stream<Path> walk = Files.walk(agentsDir)) {
             walk.filter(p -> {
-                String fileName = p.getFileName().toString();
-                return AGENT_YAML.equals(fileName) || AGENT_MD.equals(fileName);
-            })
+                        String fileName = p.getFileName().toString();
+                        return AGENT_YAML.equals(fileName) || AGENT_MD.equals(fileName);
+                    })
                     .forEach(agentFile -> {
                         // agent 目录名作为 agent 标识
                         Path parent = agentFile.getParent();

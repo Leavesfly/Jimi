@@ -3,23 +3,14 @@ package io.leavesfly.jimi.wire;
 import io.leavesfly.jimi.config.info.ShellUIConfig;
 import io.leavesfly.jimi.core.engine.AgentExecutor;
 import io.leavesfly.jimi.core.engine.context.Context;
-import io.leavesfly.jimi.tool.ToolRegistry;
 import io.leavesfly.jimi.wire.message.WireRequest;
-import io.leavesfly.jimi.wire.message.request.ContextQueryRequest;
-import io.leavesfly.jimi.wire.message.request.RunCommandRequest;
-import io.leavesfly.jimi.wire.message.request.RuntimeInfoQueryRequest;
-import io.leavesfly.jimi.wire.message.request.SessionResetRequest;
-import io.leavesfly.jimi.wire.message.request.ThemeUpdateRequest;
-import io.leavesfly.jimi.wire.message.request.ToolExecuteRequest;
-import io.leavesfly.jimi.wire.message.request.ToolNamesQueryRequest;
-import io.leavesfly.jimi.wire.message.request.ToolQueryRequest;
+import io.leavesfly.jimi.wire.message.request.*;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
-import java.util.concurrent.Semaphore;
 
 /**
  * Wire 请求处理器
@@ -43,19 +34,25 @@ public class WireRequestHandler {
      * 串行化所有 run_command 执行：主 REPL 输入与后台 /loop、/goal 迭代共享同一许可，
      * 避免并发调用 executor.execute 导致共享 Context/history 状态被破坏。
      */
-    private final Semaphore executionPermit = new Semaphore(1, true);
+    private final io.leavesfly.jimi.app.RunController runs;
+    private final reactor.core.Disposable.Composite operations = reactor.core.Disposables.composite();
+
+    public io.leavesfly.jimi.app.RunController getRuns() {
+        return runs;
+    }
 
     public WireRequestHandler(Wire wire, AgentExecutor executor) {
         this.wire = wire;
         this.executor = executor;
+        this.runs = new io.leavesfly.jimi.app.RunController(executor, wire);
     }
 
     /**
      * 启动请求监听
      */
     public void start() {
-        stop();
-        this.subscription = wire.requests().subscribe(
+        if (subscription != null) subscription.dispose();
+        this.subscription = wire.requests().publishOn(Schedulers.boundedElastic()).subscribe(
                 this::handleRequest,
                 error -> log.error("Wire request handler error", error)
         );
@@ -66,6 +63,8 @@ public class WireRequestHandler {
      * 停止请求监听
      */
     public void stop() {
+        runs.close();
+        operations.dispose();
         if (subscription != null && !subscription.isDisposed()) {
             subscription.dispose();
         }
@@ -77,6 +76,15 @@ public class WireRequestHandler {
 
         try {
             switch (messageType) {
+                case "request.run_control":
+                    var control = (io.leavesfly.jimi.wire.message.request.RunControlRequest) request;
+                    observe(control, Mono.fromCallable(() -> switch (control.action()) {
+                        case SUBMIT -> runs.submit(control.id(), control.input());
+                        case CANCEL -> runs.cancel(control.id());
+                        case QUERY -> runs.snapshot();
+                        case CLOSE_IF_IDLE -> runs.closeIfIdle();
+                    }).subscribeOn(Schedulers.boundedElastic()));
+                    break;
                 case "request.run_command":
                     handleRunCommand((RunCommandRequest) request);
                     break;
@@ -111,27 +119,25 @@ public class WireRequestHandler {
         }
     }
 
+    private <T> void observe(WireRequest<T> request, Mono<T> operation) {
+        Disposable.Swap holder = reactor.core.Disposables.swap();
+        if (!operations.add(holder)) {
+            request.fail(new IllegalStateException("会话已关闭"));
+            return;
+        }
+        holder.update(operation.doFinally(signal -> {
+            operations.remove(holder);
+            if (signal == reactor.core.publisher.SignalType.CANCEL)
+                request.fail(new IllegalStateException("会话已关闭"));
+        }).subscribe(request::complete, request::fail, request::completeEmpty));
+    }
+
     private void handleRunCommand(RunCommandRequest request) {
-        // 先获取执行许可（可能因已有命令在执行而排队等待），再执行；
-        // 许可的获取放在 boundedElastic 线程，避免阻塞 Wire 请求分发线程。
-        Mono.fromCallable(() -> {
-                    executionPermit.acquire();
-                    return Boolean.TRUE;
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .flatMap(acquired -> executor.execute(request.getInput(), false)
-                        .doFinally(signalType -> executionPermit.release()))
-                .doOnSuccess(v -> request.completeEmpty())
-                .doOnError(request::fail)
-                .subscribe();
+        observe(request, runs.run(request.getInput()));
     }
 
     private void handleToolExecute(ToolExecuteRequest request) {
-        ToolRegistry toolRegistry = executor.getToolRegistry();
-        toolRegistry.execute(request.getToolName(), request.getArguments())
-                .doOnSuccess(request::complete)
-                .doOnError(request::fail)
-                .subscribe();
+        observe(request, runs.executeTool(request.getToolName(), request.getArguments()));
     }
 
     private void handleToolQuery(ToolQueryRequest request) {
@@ -177,6 +183,10 @@ public class WireRequestHandler {
     }
 
     private void handleSessionReset(SessionResetRequest request) {
+        if (runs.busy()) {
+            request.fail(new IllegalStateException("SESSION_BUSY"));
+            return;
+        }
         executor.getContext().revertTo(0)
                 .doOnSuccess(v -> request.completeEmpty())
                 .doOnError(request::fail)

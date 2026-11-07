@@ -11,12 +11,12 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public class TokenUsageMessage implements WireMessage {
-    
+
     /**
      * Token 使用统计
      */
     private ChatCompletionResult.Usage usage;
-    
+
     @Override
     public String getMessageType() {
         return "token_usage";

@@ -1,16 +1,16 @@
 package io.leavesfly.jimi.ui.shell.handler;
 
 import io.leavesfly.jimi.config.info.ShellUIConfig;
-import io.leavesfly.jimi.tool.core.ask.HumanInputRequest;
 import io.leavesfly.jimi.core.approval.ApprovalRequest;
 import io.leavesfly.jimi.llm.message.ContentPart;
 import io.leavesfly.jimi.llm.message.TextPart;
 import io.leavesfly.jimi.llm.message.ToolCall;
 import io.leavesfly.jimi.tool.ToolResult;
-import io.leavesfly.jimi.ui.shell.output.SpinnerManager;
-import io.leavesfly.jimi.ui.shell.output.ToolVisualization;
+import io.leavesfly.jimi.tool.core.ask.HumanInputRequest;
 import io.leavesfly.jimi.ui.shell.output.AssistantTextRenderer;
 import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
+import io.leavesfly.jimi.ui.shell.output.SpinnerManager;
+import io.leavesfly.jimi.ui.shell.output.ToolVisualization;
 import io.leavesfly.jimi.wire.message.*;
 import lombok.extern.slf4j.Slf4j;
 
@@ -77,6 +77,7 @@ public class WireMessageHandler {
      * 处理 Wire 消息，根据消息类型分发到对应的处理方法
      */
     public void handle(WireMessage message) {
+        message = io.leavesfly.jimi.wire.message.SessionEvent.unwrap(message);
         try {
             if (message instanceof StepBegin stepBegin) {
                 handleStepBegin(stepBegin);

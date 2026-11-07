@@ -1,31 +1,30 @@
 package io.leavesfly.jimi.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.leavesfly.jimi.command.custom.CustomCommandRegistry;
+import io.leavesfly.jimi.config.JimiConfig;
+import io.leavesfly.jimi.core.agent.Agent;
 import io.leavesfly.jimi.core.agent.AgentRegistry;
 import io.leavesfly.jimi.core.agent.AgentSpec;
-import io.leavesfly.jimi.config.JimiConfig;
+import io.leavesfly.jimi.core.approval.Approval;
 import io.leavesfly.jimi.core.compaction.Compaction;
-
 import io.leavesfly.jimi.core.engine.AgentExecutor;
-import io.leavesfly.jimi.core.engine.context.ContextManager;
 import io.leavesfly.jimi.core.engine.JimiRuntime;
-import io.leavesfly.jimi.command.custom.CustomCommandRegistry;
+import io.leavesfly.jimi.core.engine.context.Context;
+import io.leavesfly.jimi.core.engine.context.ContextManager;
 import io.leavesfly.jimi.core.hook.HookContext;
 import io.leavesfly.jimi.core.hook.HookRegistry;
 import io.leavesfly.jimi.core.hook.HookType;
+import io.leavesfly.jimi.core.session.Session;
+import io.leavesfly.jimi.core.session.SessionManager;
 import io.leavesfly.jimi.harness.RefineEngine;
 import io.leavesfly.jimi.llm.LLM;
 import io.leavesfly.jimi.llm.LLMFactory;
-import io.leavesfly.jimi.core.session.Session;
-import io.leavesfly.jimi.core.session.SessionManager;
-import io.leavesfly.jimi.core.agent.Agent;
-import io.leavesfly.jimi.core.approval.Approval;
-import io.leavesfly.jimi.core.engine.context.Context;
-import io.leavesfly.jimi.tool.ToolRegistry;
-import io.leavesfly.jimi.tool.ToolRegistryFactory;
 import io.leavesfly.jimi.memory.MemoryManager;
 import io.leavesfly.jimi.plugin.PluginRegistry;
 import io.leavesfly.jimi.skill.SkillRegistry;
+import io.leavesfly.jimi.tool.ToolRegistry;
+import io.leavesfly.jimi.tool.ToolRegistryFactory;
 import io.leavesfly.jimi.wire.Wire;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,8 +57,6 @@ public class JimiFactory {
     private LLMFactory llmFactory;
     @Autowired
     private SessionManager sessionManager;
-    @Autowired
-    private Wire wire;  // 注入 Wire Bean，避免 new 创建
     @Autowired
     private Compaction compaction;  // 注入 Compaction Bean
 
@@ -192,8 +189,13 @@ public class JimiFactory {
             try {
                 log.debug("Creating Jimi Engine for session: {}", session.getId());
 
+                Wire wire = new io.leavesfly.jimi.wire.SessionWire(session.getId());
+                io.leavesfly.jimi.app.WorkspaceRuntime workspace = io.leavesfly.jimi.app.WorkspaceRuntime.create(
+                        session.getWorkDir(), skillRegistry, hookRegistry, customCommandRegistry, pluginRegistry, agentRegistry);
+                HookRegistry sessionHooks = workspace.hooks();
+
                 // 1. 加载 Agent 规范（优先加载以获取可能的 model 配置）
-                AgentSpec agentSpec = agentRegistry.loadAgentSpec(agentSpecPath).block();
+                AgentSpec agentSpec = workspace.agents().loadAgentSpec(agentSpecPath).block();
 
                 // 2. 决定最终使用的模型（优先级：命令行参数 > Agent配置 > 全局默认配置）
                 String effectiveModelName = modelName;
@@ -207,18 +209,16 @@ public class JimiFactory {
 
                 // 4. 创建 JimiRuntime（自动构建 builtinArgs）
                 Approval approval = new Approval(yolo);
-                
+
                 // 生成技能摘要（渐进式披露）
-                String skillsSummary = skillRegistry != null 
-                    ? skillRegistry.generateSkillsSummary() 
-                    : "";
+                String skillsSummary = workspace.skills().generateSkillsSummary();
 
                 // 生成长期记忆摘要（Layer 1: MEMORY.md 始终注入 System Prompt）
                 String memorySummary = memoryManager.getMemorySummary(
                         session.getWorkDir().toAbsolutePath().toString());
 
                 JimiRuntime jimiRuntime = JimiRuntime.builder()
-                        .config(config)
+                        .config(objectMapper.convertValue(config, JimiConfig.class))
                         .llm(llm)
                         .session(session)
                         .approval(approval)
@@ -227,10 +227,14 @@ public class JimiFactory {
                         .memorySummary(memorySummary)    // 长期记忆摘要
                         .build();
 
+                jimiRuntime.setWire(wire);
+                jimiRuntime.setWorkspace(workspace);
+                sessionHooks.bindResources(jimiRuntime.getResources());
+
                 // 5. 使用 AgentRegistry 单例加载 Agent（包含系统提示词处理）
                 Agent agent = agentSpecPath != null
-                        ? agentRegistry.loadAgent(agentSpecPath, jimiRuntime).block()
-                        : agentRegistry.loadDefaultAgent(jimiRuntime).block();
+                        ? workspace.agents().loadAgent(agentSpecPath, jimiRuntime).block()
+                        : workspace.agents().loadDefaultAgent(jimiRuntime).block();
                 if (agent == null) {
                     String msg = agentSpecPath != null
                             ? "Failed to load agent from: " + agentSpecPath
@@ -242,18 +246,8 @@ public class JimiFactory {
                 // 注意：可以通过 new Context(file, mapper, true) 启用异步批量Repository以提升性能
                 Context context = new Context(session.getHistoryFile(), objectMapper);
 
-                // 7. 加载项目级插件（提前到 ToolRegistry 创建之前，
-                //     确保插件贡献的 MCP 配置文件可被合并到 ToolRegistry）
-                if (pluginRegistry != null) {
-                    try {
-                        pluginRegistry.loadProjectPlugins(jimiRuntime.getWorkDir());
-                    } catch (Exception e) {
-                        log.warn("Failed to load project plugins: {}", e.getMessage());
-                    }
-                }
-
-                // 7.1 合并插件发现的 MCP 配置文件
-                List<Path> effectiveMcpConfigs = mergePluginMcpConfigs(mcpConfigFiles);
+                // 插件发现结果来自当前工作区的独立注册表。
+                List<Path> effectiveMcpConfigs = mergePluginMcpConfigs(mcpConfigFiles, workspace.plugins());
 
                 // 8. 创建 ToolRegistry（委托给 ToolRegistryFactory）
                 ToolRegistry toolRegistry = toolRegistryFactory.create(
@@ -267,32 +261,23 @@ public class JimiFactory {
                         .wire(wire)
                         .toolRegistry(toolRegistry)
                         .compaction(compaction)
-                        .contextManager(contextManager)
+                        .contextManager(contextManager.forRuntime(jimiRuntime))
                         .memoryManager(memoryManager)
-                        .hookRegistry(hookRegistry)
+                        .hookRegistry(sessionHooks)
                         .refineEngine(refineEngine)
                         .build();
                 JimiEngine soul = JimiEngine.create(executor);
 
-                // 9. 加载项目级自定义命令
-                if (customCommandRegistry != null) {
-                    try {
-                        customCommandRegistry.setProjectDirectory(jimiRuntime.getWorkDir());
-                    } catch (Exception e) {
-                        log.warn("Failed to load project custom commands: {}", e.getMessage());
-                    }
-                }
-
                 // 10. 恢复上下文历史 + 触发 SESSION_START hook
                 return context.restore()
                         .then(Mono.defer(() -> {
-                            if (hookRegistry != null) {
+                            if (sessionHooks != null) {
                                 HookContext hookContext = HookContext.builder()
                                         .hookType(HookType.SESSION_START)
                                         .workDir(jimiRuntime.getWorkDir())
                                         .sessionId(session.getId())
                                         .build();
-                                return hookRegistry.trigger(HookType.SESSION_START, hookContext)
+                                return sessionHooks.trigger(HookType.SESSION_START, hookContext)
                                         .onErrorResume(e -> {
                                             log.warn("SESSION_START hook failed: {}", e.getMessage());
                                             return Mono.empty();
@@ -301,6 +286,11 @@ public class JimiFactory {
                             return Mono.empty();
                         }))
                         .then(Mono.just(soul))
+                        .doOnError(error -> {
+                            soul.close();
+                            jimiRuntime.getResources().close();
+                            wire.complete();
+                        })
                         .doOnSuccess(s -> log.info("Jimi Engine created successfully"));
 
             } catch (Exception e) {
@@ -322,7 +312,7 @@ public class JimiFactory {
      * @param callerConfigs 调用方（如 CLI {@code --mcp-config-file}）传入的配置文件
      * @return 合并后的列表；无任何配置时返回 {@code null}
      */
-    private List<Path> mergePluginMcpConfigs(List<Path> callerConfigs) {
+    private List<Path> mergePluginMcpConfigs(List<Path> callerConfigs, PluginRegistry pluginRegistry) {
         List<Path> merged = new ArrayList<>();
         if (callerConfigs != null) {
             merged.addAll(callerConfigs);

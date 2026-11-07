@@ -14,19 +14,19 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LLMModelConfig {
-    
+
     /**
      * 提供商名称
      */
     @JsonProperty("provider")
     private String provider;
-    
+
     /**
      * 模型名称
      */
     @JsonProperty("model")
     private String model;
-    
+
     /**
      * 最大上下文大小（Token 数）
      */

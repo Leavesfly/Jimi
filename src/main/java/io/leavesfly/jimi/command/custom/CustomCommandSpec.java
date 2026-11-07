@@ -11,16 +11,16 @@ import java.util.List;
 
 /**
  * 自定义命令规范
- *
+ * <p>
  * 用于从 YAML 配置文件加载用户自定义命令。
  * 配置文件位置: ~/.jimi/commands/*.yaml 或 project/.jimi/commands/*.yaml
- *
+ * <p>
  * 支持四种执行类型:
  * - script: 执行 Shell 脚本
  * - agent: 委托给 Agent 执行
  * - composite: 组合多个步骤
  * - prompt: 作为 Prompt 发送给 AI（对齐 Claude Code 标准）
- *
+ * <p>
  * 示例配置:
  * <pre>
  * name: "quick-build"

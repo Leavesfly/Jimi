@@ -1,6 +1,5 @@
 package io.leavesfly.jimi.wire.message;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -10,22 +9,22 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class StepBegin implements WireMessage {
-    
+
     /**
      * 步骤编号
      */
     private int stepNumber;
-    
+
     /**
      * 是否为子Agent的步骤（默认false，即主Agent）
      */
     private boolean isSubagent;
-    
+
     /**
      * 子Agent的名称（仅当isSubagent=true时有值）
      */
     private String agentName;
-    
+
     /**
      * 主Agent构造函数
      */
@@ -34,7 +33,7 @@ public class StepBegin implements WireMessage {
         this.isSubagent = false;
         this.agentName = null;
     }
-    
+
     /**
      * 子Agent构造函数
      */
@@ -43,7 +42,7 @@ public class StepBegin implements WireMessage {
         this.isSubagent = isSubagent;
         this.agentName = null;
     }
-    
+
     /**
      * 完整构造函数（包含Agent名称）
      */
@@ -52,7 +51,7 @@ public class StepBegin implements WireMessage {
         this.isSubagent = isSubagent;
         this.agentName = agentName;
     }
-    
+
     @Override
     public String getMessageType() {
         return "StepBegin";

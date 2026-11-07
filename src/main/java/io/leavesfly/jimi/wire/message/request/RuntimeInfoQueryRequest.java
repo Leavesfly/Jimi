@@ -24,15 +24,25 @@ public class RuntimeInfoQueryRequest extends WireRequest<RuntimeInfoQueryRequest
     @Builder
     @AllArgsConstructor
     public static class RuntimeInfo {
-        /** LLM 是否已配置 */
+        /**
+         * LLM 是否已配置
+         */
         private final boolean llmConfigured;
-        /** 工作目录路径 */
+        /**
+         * 工作目录路径
+         */
         private final String workDir;
-        /** 会话 ID */
+        /**
+         * 会话 ID
+         */
         private final String sessionId;
-        /** 历史文件路径 */
+        /**
+         * 历史文件路径
+         */
         private final String historyFile;
-        /** 是否为 YOLO 模式 */
+        /**
+         * 是否为 YOLO 模式
+         */
         private final boolean yoloMode;
     }
 }

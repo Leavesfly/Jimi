@@ -12,22 +12,22 @@ import java.util.List;
  */
 @Component
 public class ClearCommandHandler implements CommandHandler {
-    
+
     @Override
     public String getName() {
         return "clear";
     }
-    
+
     @Override
     public String getDescription() {
         return "清屏";
     }
-    
+
     @Override
     public List<String> getAliases() {
         return List.of("cls");
     }
-    
+
     @Override
     public void execute(CommandContext context) {
         context.getOutputFormatter().clearScreen();

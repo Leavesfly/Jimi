@@ -3,13 +3,10 @@ package io.leavesfly.jimi.tool.core.ask;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.leavesfly.jimi.tool.AbstractTool;
 import io.leavesfly.jimi.tool.ToolResult;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -24,11 +21,14 @@ import java.util.List;
  * - 多选决策：让用户从多个选项中选择
  */
 @Slf4j
-@Component
 public class AskHuman extends AbstractTool<AskHuman.Params> {
 
-    @Autowired
     private HumanInteraction humanInteraction;
+
+    public AskHuman(HumanInteraction interaction) {
+        this();
+        this.humanInteraction = interaction;
+    }
 
     public AskHuman() {
         super("AskHuman",

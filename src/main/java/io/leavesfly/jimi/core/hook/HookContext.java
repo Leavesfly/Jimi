@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * Hook 执行上下文
- *
+ * <p>
  * 包含 Hook 执行时的环境信息和数据。
  * 对齐 Claude Code 标准：
  * - 支持 JSON 格式的 stdin 输入传递给 hook 脚本
@@ -35,6 +35,9 @@ public class HookContext {
      * 会话 ID
      */
     private String sessionId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private io.leavesfly.jimi.core.session.SessionResources resources;
 
     /**
      * 工作目录

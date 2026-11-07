@@ -11,32 +11,38 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * MCP 工具加载器 - Spring Service
  * 负责加载和管理 MCP 工具的生命周期
- * 
+ * <p>
  * 主要职责：
  * 1. 从配置文件加载MCP服务配置
  * 2. 为每个服务创建StdIoJsonRpcClient客户端
  * 3. 查询服务提供的工具列表
  * 4. 将工具包装为MCPTool并注册到ToolRegistry
  * 5. 统一管理客户端生命周期（通过 @PreDestroy 自动清理）
- * 
+ *
  * @author Jimi Team
  */
 @Slf4j
 @Service
 public class MCPToolLoader {
-    /** JSON序列化工具 */
+    /**
+     * JSON序列化工具
+     */
     private final ObjectMapper objectMapper;
-    /** 活跃的客户端列表，用于统一管理和关闭（线程安全，避免运行时加载与 @PreDestroy 并发冲突） */
+    private Path workDir;
+
+    public void setWorkDir(Path workDir) {
+        this.workDir = workDir;
+    }
+
+    /**
+     * 活跃的客户端列表，用于统一管理和关闭（线程安全，避免运行时加载与 @PreDestroy 并发冲突）
+     */
     private final List<JsonRpcClient> activeClients = new CopyOnWriteArrayList<>();
 
     @Autowired
@@ -47,8 +53,8 @@ public class MCPToolLoader {
 
     /**
      * 从文件加载MCP工具
-     * 
-     * @param configPath 配置文件路径
+     *
+     * @param configPath   配置文件路径
      * @param toolRegistry 工具注册表
      * @return 加载的工具列表
      * @throws IOException 文件读取失败时抛出
@@ -63,8 +69,8 @@ public class MCPToolLoader {
     /**
      * 从配置对象加载MCP工具
      * 核心加载逻辑：遍历每个服务配置，创建客户端，查询工具，注册到ToolRegistry
-     * 
-     * @param config MCP配置对象
+     *
+     * @param config       MCP配置对象
      * @param toolRegistry 工具注册表
      * @return 加载的工具列表
      */
@@ -113,9 +119,9 @@ public class MCPToolLoader {
     /**
      * 创建客户端实例
      * 根据配置类型（STDIO或HTTP）创建对应的客户端
-     * 
+     *
      * @param serverName 服务名称
-     * @param config 服务配置
+     * @param config     服务配置
      * @return 客户端实例
      * @throws IOException 创建失败时抛出
      */
@@ -132,33 +138,33 @@ public class MCPToolLoader {
     /**
      * 创建STDIO客户端
      * 通过命令行启动外部MCP服务进程
-     * 
+     *
      * @param serverName 服务名称（用于日志）
-     * @param config 服务配置
+     * @param config     服务配置
      * @return STDIO JSON-RPC客户端
      * @throws IOException 进程启动失败时抛出
      */
     private StdIoJsonRpcClient createStdioClient(String serverName, MCPConfig.ServerConfig config) throws IOException {
         return new StdIoJsonRpcClient(
-            config.getCommand(),
-            config.getArgs(),
-            config.getEnv()
+                config.getCommand(),
+                config.getArgs(),
+                config.getEnv(), workDir
         );
     }
 
     /**
      * 创建HTTP客户端
      * 通过HTTP协议连接远程MCP服务
-     * 
+     *
      * @param serverName 服务名称（用于日志）
-     * @param config 服务配置
+     * @param config     服务配置
      * @return HTTP JSON-RPC客户端
      */
     private JsonRpcClient createHttpClient(String serverName, MCPConfig.ServerConfig config) {
         log.info("Creating HTTP MCP client for server: {} at URL: {}", serverName, config.getUrl());
         return new HttpJsonRpcClient(
-            config.getUrl(),
-            config.getHeaders()
+                config.getUrl(),
+                config.getHeaders()
         );
     }
 
@@ -170,8 +176,8 @@ public class MCPToolLoader {
     public void closeAll() {
         log.info("Closing {} MCP client(s)...", activeClients.size());
         for (JsonRpcClient client : activeClients) {
-            try { 
-                client.close(); 
+            try {
+                client.close();
             } catch (Exception e) {
                 log.warn("Failed to close MCP client: {}", e.getMessage());
             }

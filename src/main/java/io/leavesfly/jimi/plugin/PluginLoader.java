@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,14 +32,10 @@ import java.util.stream.Stream;
  *   <li>执行 {@link PluginCompatibility} 约束检查与 {@link PluginRequirements} 环境检查</li>
  * </ol>
  *
- * <p><b>加载策略</b>：
- * <ul>
- *   <li>{@link #loadAllFromClasspath} / {@link #loadAllFromUserHome} / {@link #loadAllFromProject}：
- *       返回 {@link LoadedPlugin}，<b>包含</b>兼容性/环境校验不通过的插件及其拒绝原因，
- *       由调用方（通常是 {@code PluginRegistry}）决定如何展示 rejected 状态。</li>
- *   <li>{@link #loadFromClasspath} / {@link #loadFromUserHome} / {@link #loadFromProject}：
- *       向后兼容的旧接口，<b>仅</b>返回通过校验的 {@link PluginSpec}；解析失败的条目依旧被丢弃。</li>
- * </ul>
+ * <p><b>加载策略</b>：{@link #loadAllFromClasspath} / {@link #loadAllFromUserHome} /
+ * {@link #loadAllFromProject} 统一返回 {@link LoadedPlugin}，<b>包含</b>兼容性/环境校验
+ * 不通过的插件及其拒绝原因，由调用方（通常是 {@code PluginRegistry}）决定如何展示 rejected
+ * 状态；解析失败（YAML 语法错、必需字段缺失）的条目无法构造 spec，直接丢弃。
  *
  * <p>不负责扩展点的实际加载和注册——这些工作由 {@code PluginDispatcher} 委托给各
  * {@code PluginModuleAdapter} 完成。
@@ -60,10 +55,14 @@ import java.util.stream.Stream;
 @Service
 public class PluginLoader {
 
-    /** 插件清单文件名 */
+    /**
+     * 插件清单文件名
+     */
     public static final String MANIFEST_FILENAME = "plugin.yaml";
 
-    /** 插件子目录在 classpath / ~/.jimi / &lt;project&gt;/.jimi 下的统一命名 */
+    /**
+     * 插件子目录在 classpath / ~/.jimi / &lt;project&gt;/.jimi 下的统一命名
+     */
     public static final String PLUGINS_DIR_NAME = "plugins";
 
     /**
@@ -91,26 +90,19 @@ public class PluginLoader {
             "hello-world"
     );
 
-    /** 从 MANIFEST 读取不到版本号时的默认值（与 {@code WelcomeRenderer#getVersionInfo} 对齐） */
+    /**
+     * 从 MANIFEST 读取不到版本号时的默认值（与 {@code WelcomeRenderer#getVersionInfo} 对齐）
+     */
     private static final String DEFAULT_JIMI_VERSION = "0.1.0";
 
-    /** classpath 命令执行的超时时间（秒），用于 {@code requirements.binaries.check} */
+    /**
+     * classpath 命令执行的超时时间（秒），用于 {@code requirements.binaries.check}
+     */
     private static final long REQUIREMENT_CHECK_TIMEOUT_SECONDS = 10L;
 
     @Autowired
     @Qualifier("yamlObjectMapper")
     private ObjectMapper yamlObjectMapper;
-
-    /**
-     * 从 classpath 加载 {@code plugins/} 目录下的所有插件（<b>仅</b>通过校验的）。
-     *
-     * <p>向后兼容的旧接口。需要感知 rejected 状态的调用方应使用 {@link #loadAllFromClasspath}。
-     *
-     * @return 解析并校验通过的插件列表
-     */
-    public List<PluginSpec> loadFromClasspath() {
-        return filterAccepted(loadAllFromClasspath());
-    }
 
     /**
      * 从 classpath 加载 {@code plugins/} 目录下的所有插件（<b>含</b> rejected）。
@@ -204,15 +196,6 @@ public class PluginLoader {
     }
 
     /**
-     * 加载用户级插件（{@code ~/.jimi/plugins/}），<b>仅</b>通过校验的。
-     *
-     * @return 解析并校验通过的插件列表
-     */
-    public List<PluginSpec> loadFromUserHome() {
-        return filterAccepted(loadAllFromUserHome());
-    }
-
-    /**
      * 加载用户级插件（{@code ~/.jimi/plugins/}），<b>含</b> rejected。
      *
      * @return 加载结果列表
@@ -220,16 +203,6 @@ public class PluginLoader {
     public List<LoadedPlugin> loadAllFromUserHome() {
         Path dir = getUserPluginsDirectory();
         return loadAllFromDirectory(dir, PluginScope.USER);
-    }
-
-    /**
-     * 加载项目级插件（{@code &lt;project&gt;/.jimi/plugins/}），<b>仅</b>通过校验的。
-     *
-     * @param projectDir 项目根目录，{@code null} 时返回空列表
-     * @return 解析并校验通过的插件列表
-     */
-    public List<PluginSpec> loadFromProject(Path projectDir) {
-        return filterAccepted(loadAllFromProject(projectDir));
     }
 
     /**
@@ -244,18 +217,6 @@ public class PluginLoader {
         }
         Path dir = getProjectPluginsDirectory(projectDir);
         return loadAllFromDirectory(dir, PluginScope.PROJECT);
-    }
-
-    /**
-     * 扫描指定目录下所有一级子目录，将每个含 {@code plugin.yaml} 的子目录解析为
-     * {@link PluginSpec}，<b>仅</b>返回通过校验的插件（向后兼容旧接口）。
-     *
-     * @param pluginsRoot 插件根目录（{@code plugins/}）
-     * @param scope       作用域（用于填充 {@link PluginSpec#getScope()}）
-     * @return 解析并校验通过的插件列表；目录不存在或全部被过滤时返回空列表
-     */
-    public List<PluginSpec> loadFromDirectory(Path pluginsRoot, PluginScope scope) {
-        return filterAccepted(loadAllFromDirectory(pluginsRoot, scope));
     }
 
     /**
@@ -299,20 +260,6 @@ public class PluginLoader {
         log.info("Loaded {} plugin(s) from {} (scope={}, accepted={}, rejected={})",
                 result.size(), pluginsRoot, scope, acceptedCount, result.size() - acceptedCount);
         return result;
-    }
-
-    /**
-     * 从 {@link LoadedPlugin} 列表中过滤出通过校验的 {@link PluginSpec}，
-     * 供向后兼容的旧接口使用。
-     */
-    private List<PluginSpec> filterAccepted(List<LoadedPlugin> loaded) {
-        List<PluginSpec> accepted = new ArrayList<>(loaded.size());
-        for (LoadedPlugin lp : loaded) {
-            if (lp.isAccepted()) {
-                accepted.add(lp.getSpec());
-            }
-        }
-        return accepted;
     }
 
     /**
@@ -598,15 +545,6 @@ public class PluginLoader {
     }
 
     /**
-     * 获取内置插件白名单（测试与调试用）。
-     *
-     * @return 不可修改的名称列表
-     */
-    public List<String> getBuiltinClasspathPlugins() {
-        return Collections.unmodifiableList(Arrays.asList(BUILTIN_CLASSPATH_PLUGINS));
-    }
-
-    /**
      * 检测当前操作系统短名（{@code linux} / {@code mac} / {@code windows}）。
      *
      * @return 小写的 OS 名
@@ -688,22 +626,30 @@ public class PluginLoader {
             return new LoadedPlugin(spec, reason);
         }
 
-        /** @return 是否通过了兼容性与环境依赖校验 */
+        /**
+         * @return 是否通过了兼容性与环境依赖校验
+         */
         public boolean isAccepted() {
             return rejectReason == null;
         }
 
-        /** @return 是否被拒绝（任一校验失败） */
+        /**
+         * @return 是否被拒绝（任一校验失败）
+         */
         public boolean isRejected() {
             return rejectReason != null;
         }
 
-        /** 兼容 Lombok 风格的 getter */
+        /**
+         * 兼容 Lombok 风格的 getter
+         */
         public PluginSpec getSpec() {
             return spec;
         }
 
-        /** 兼容 Lombok 风格的 getter */
+        /**
+         * 兼容 Lombok 风格的 getter
+         */
         public String getRejectReason() {
             return rejectReason;
         }

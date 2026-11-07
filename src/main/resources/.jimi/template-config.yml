@@ -179,6 +179,60 @@ subagent:
   max_concurrent: 4      # 同时后台运行的子 Agent 上限，额度耗尽时自动降级为同步
   max_retained_runs: 64  # 内存中保留的运行记录上限（进程重启即丢）
 
+# ==================== 工具权限配置 ====================
+# 所有工具调用在执行前都会经过统一权限闸门（PermissionGate）。
+# 优先级：deny > 模式硬约束 > allow > ask > 按工具风险等级兜底。
+#
+# 规则语法（对齐 Claude Code 的 Tool(specifier)）：
+#   BashTool                 匹配该工具的任意调用
+#   BashTool(mvn test:*)     前缀匹配，命令以 mvn test 开头即命中
+#   BashTool(git status)     精确匹配整条命令
+#   WriteFile(src/**)        glob 匹配文件路径（相对路径可匹配绝对路径目标）
+#   WriteFile(target/)       目录前缀匹配
+#   *                        匹配所有工具
+#
+# 未命中任何规则时按工具自身声明的风险等级兜底：
+#   只读（ReadFile/Glob/Grep）        自动放行
+#   写入（WriteFile/StrReplaceFile）  需要审批（acceptEdits 模式下放行）
+#   执行（BashTool/MetaTool）         需要审批
+#   出网（FetchURL/WebSearch）        需要审批
+#   外部（MCP 工具/SkillsTool）       需要审批
+
+permission:
+  # default（逐次审批）/ acceptEdits（自动接受文件编辑）
+  # / bypassPermissions（全部放行）/ plan（只允许只读工具）
+  mode: default
+
+  # 硬拒绝：优先级最高，连 bypassPermissions 模式也无法越过
+  deny:
+    - "ReadFile(**/.ssh/id_*)"
+    - "ReadFile(**/.aws/credentials)"
+    - "ReadFile(**/.gnupg/**)"
+
+  # 免审批放行：把日常高频且安全的操作加进来，减少打断
+  allow: []
+    # - "BashTool(mvn test:*)"
+    # - "BashTool(git status)"
+
+  # 强制审批：用于收紧默认自动放行的只读工具
+  ask: []
+    # - "ReadFile(**/.env)"
+
+# ==================== 检查点配置 ====================
+# 写入类工具（WriteFile / StrReplaceFile）执行前自动快照目标文件，
+# 供 /rewind 回滚。快照只覆盖工具声明的目标文件，不做全仓库扫描，
+# 因此开销与改动规模成正比。
+#
+# 注意：BashTool / MetaTool 虽然也能改文件，但改了哪些无法从参数预测，
+# 所以不为它们打检查点 —— 不完整的回滚点比没有回滚点更危险。
+#
+# 快照存于 <工作目录>/.jimi/checkpoints/<会话 ID>/，按内容哈希去重。
+
+checkpoint:
+  enabled: true                 # 是否启用检查点
+  max_checkpoints: 100          # 保留数量上限，超出后丢弃最旧的（并回收无引用快照）
+  max_file_size_bytes: 2097152  # 单文件快照体积上限（2MB），超过则不快照并告警
+
 # ==================== 沙箱配置 ====================
 
 sandbox:

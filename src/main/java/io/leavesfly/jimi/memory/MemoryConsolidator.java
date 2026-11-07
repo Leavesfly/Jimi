@@ -37,29 +37,29 @@ public class MemoryConsolidator {
     private static final String LAST_CONSOLIDATION_FILE = ".last_consolidation";
 
     private static final String CONSOLIDATION_PROMPT = """
-        你是一个记忆整理助手。你的任务是整理和合并项目记忆。
-        
-        ## 当前 MEMORY.md 内容
-        
-        %s
-        
-        ## 近期会话洞察
-        
-        %s
-        
-        ## 整理要求
-        
-        请按照以下规则整理记忆：
-        1. 合并重复或相似的条目
-        2. 移除过时的信息
-        3. 保留最重要和最新的洞察
-        4. 维持现有的章节结构（项目概览、用户偏好、关键决策、经验教训）
-        5. 确保总内容保持精炼（不超过 2000 tokens）
-        6. 保持 Markdown 格式，使用 ## 作为章节标题
-        
-        仅输出整理后的 MEMORY.md 内容，以 "# Project Memory" 开头。
-        不要包含任何解释或评论。
-        """;
+            你是一个记忆整理助手。你的任务是整理和合并项目记忆。
+            
+            ## 当前 MEMORY.md 内容
+            
+            %s
+            
+            ## 近期会话洞察
+            
+            %s
+            
+            ## 整理要求
+            
+            请按照以下规则整理记忆：
+            1. 合并重复或相似的条目
+            2. 移除过时的信息
+            3. 保留最重要和最新的洞察
+            4. 维持现有的章节结构（项目概览、用户偏好、关键决策、经验教训）
+            5. 确保总内容保持精炼（不超过 2000 tokens）
+            6. 保持 Markdown 格式，使用 ## 作为章节标题
+            
+            仅输出整理后的 MEMORY.md 内容，以 "# Project Memory" 开头。
+            不要包含任何解释或评论。
+            """;
 
     private final MemoryManager memoryManager;
     private final MemoryConfig config;
@@ -78,9 +78,9 @@ public class MemoryConsolidator {
     /**
      * 检查是否应该触发整理，如果满足条件则执行
      *
-     * @param workDirPath   工作目录绝对路径
-     * @param sessionCount  当前会话数
-     * @param llm           LLM 实例（用于智能整理）
+     * @param workDirPath  工作目录绝对路径
+     * @param sessionCount 当前会话数
+     * @param llm          LLM 实例（用于智能整理）
      * @return 整理结果的 Mono
      */
     public Mono<Void> consolidateIfNeeded(String workDirPath, int sessionCount, LLM llm) {

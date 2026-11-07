@@ -1,7 +1,5 @@
 package io.leavesfly.jimi.client;
 
-import io.leavesfly.jimi.config.info.ShellUIConfig;
-import io.leavesfly.jimi.config.info.ThemeConfig;
 import io.leavesfly.jimi.llm.message.ContentPart;
 import io.leavesfly.jimi.tool.ToolResult;
 import io.leavesfly.jimi.wire.message.WireMessage;
@@ -27,6 +25,19 @@ import java.util.List;
  */
 public interface EngineClient {
 
+    default Mono<io.leavesfly.jimi.app.RunSnapshot> submit(String requestId, List<ContentPart> input) {
+        return Mono.error(new UnsupportedOperationException("运行控制不可用"));
+    }
+
+    default Mono<io.leavesfly.jimi.app.RunSnapshot> cancel(String runId) {
+        return Mono.error(new UnsupportedOperationException("运行控制不可用"));
+    }
+
+    default Mono<io.leavesfly.jimi.app.RunSnapshot> queryRun() {
+        return Mono.error(new UnsupportedOperationException("运行控制不可用"));
+    }
+
+
     // ==================== 初始化时获取的配置（getter，无需消息交互） ====================
 
     /**
@@ -43,16 +54,6 @@ public interface EngineClient {
      * 获取工作目录
      */
     Path getWorkDir();
-
-    /**
-     * 获取Shell UI配置
-     */
-    ShellUIConfig getShellUIConfig();
-
-    /**
-     * 获取主题配置
-     */
-    ThemeConfig getThemeConfig();
 
     /**
      * 获取是否为YOLO模式
@@ -134,23 +135,7 @@ public interface EngineClient {
      */
     RuntimeInfoQueryRequest.RuntimeInfo getRuntimeInfo();
 
-    /**
-     * 更新主题配置
-     *
-     * @param themeName   主题名称
-     * @param themeConfig 主题配置
-     */
-    void updateTheme(String themeName, ThemeConfig themeConfig);
-
     // ==================== 会话管理 ====================
-
-    /**
-     * 开启新会话
-     * 创建新的 Session 并重置上下文
-     *
-     * @return 完成的 Mono
-     */
-    Mono<Void> newSession();
 
     /**
      * 获取当前会话 ID

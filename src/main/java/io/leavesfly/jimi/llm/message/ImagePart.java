@@ -14,24 +14,24 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class ImagePart extends ContentPart {
-    
+
     /**
      * 图片 URL 或 Base64 编码
      */
     @JsonProperty("url")
     private String url;
-    
+
     /**
      * 图片详细程度（可选）
      */
     @JsonProperty("detail")
     private String detail;
-    
+
     @Override
     public String getType() {
         return "image";
     }
-    
+
     /**
      * 便捷构造方法
      */

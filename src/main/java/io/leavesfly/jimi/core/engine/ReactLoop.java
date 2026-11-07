@@ -37,19 +37,27 @@ public class ReactLoop {
 
     // ==================== 回调接口（编排层通过这些注入附加行为）====================
 
-    /** 步骤开始回调：(localStepNo, globalStepNo) -> void */
+    /**
+     * 步骤开始回调：(localStepNo, globalStepNo) -> void
+     */
     @Setter
     private BiConsumer<Integer, Integer> onStepBegin;
 
-    /** 流式内容回调：chunk -> void（用于实时输出到 Wire） */
+    /**
+     * 流式内容回调：chunk -> void（用于实时输出到 Wire）
+     */
     @Setter
     private Consumer<ChatCompletionChunk> onContentChunk;
 
-    /** Assistant 消息完成回调：(message, accumulator) -> void（用于 Token 统计等） */
+    /**
+     * Assistant 消息完成回调：(message, accumulator) -> void（用于 Token 统计等）
+     */
     @Setter
     private BiConsumer<Message, StreamAccumulator> onAssistantMessage;
 
-    /** 步骤前检查回调：返回 Mono<Void>（用于上下文压缩等） */
+    /**
+     * 步骤前检查回调：返回 Mono<Void>（用于上下文压缩等）
+     */
     @Setter
     private Function<Integer, Mono<Void>> beforeStep;
 
@@ -139,6 +147,16 @@ public class ReactLoop {
      */
     private Mono<Boolean> processAccumulator(StreamAccumulator acc, Context context) {
         Message assistantMessage = acc.toAssistantMessage();
+
+        // 空响应兜底：无文本、无推理、无工具调用说明模型未产出任何内容，
+        // 必须显式失败，否则用户只会看到“空气泡 + SUCCEEDED”的静默失败。
+        Object reasoning = assistantMessage.getReasoning();
+        boolean empty = (assistantMessage.getTextContent() == null || assistantMessage.getTextContent().isBlank())
+                && (assistantMessage.getToolCalls() == null || assistantMessage.getToolCalls().isEmpty())
+                && (reasoning == null || String.valueOf(reasoning).isBlank());
+        if (empty) {
+            return Mono.error(new IllegalStateException("模型返回空响应（无文本且无工具调用），请重试或检查模型/配额配置"));
+        }
 
         // 触发回调
         if (onAssistantMessage != null) {

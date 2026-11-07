@@ -23,44 +23,70 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class HarnessChange {
 
-    /** 记录 ID，单调递增，用作回滚的定位依据 */
+    /**
+     * 记录 ID，单调递增，用作回滚的定位依据
+     */
     private long id;
 
-    /** 记录时间（ISO 8601） */
+    /**
+     * 记录时间（ISO 8601）
+     */
     private String ts;
 
-    /** 触发原因，例如 {@code manual}、{@code goal-verify-failed} */
+    /**
+     * 触发原因，例如 {@code manual}、{@code goal-verify-failed}
+     */
     private String trigger;
 
-    /** 变更的 harness 组件类型 */
+    /**
+     * 变更的 harness 组件类型
+     */
     private Kind kind;
 
-    /** 变更操作 */
+    /**
+     * 变更操作
+     */
     private Op op;
 
-    /** 变更目标标识，如 memory 的 section 名、skill 名、prompt note ID */
+    /**
+     * 变更目标标识，如 memory 的 section 名、skill 名、prompt note ID
+     */
     private String targetId;
 
-    /** 变更前内容，{@code create} 时为 null */
+    /**
+     * 变更前内容，{@code create} 时为 null
+     */
     private String before;
 
-    /** 变更后内容，{@code delete} 时为 null */
+    /**
+     * 变更后内容，{@code delete} 时为 null
+     */
     private String after;
 
-    /** 变更效果，产生时未知，由后续验证结果回填 */
+    /**
+     * 变更效果，产生时未知，由后续验证结果回填
+     */
     private String outcome;
 
     /**
      * harness 组件类型，对应 Continual Harness 的 H=(ρ,G,K,M)
      */
     public enum Kind {
-        /** ρ：补充提示词 */
+        /**
+         * ρ：补充提示词
+         */
         PROMPT,
-        /** M：长期记忆 */
+        /**
+         * M：长期记忆
+         */
         MEMORY,
-        /** K：技能 */
+        /**
+         * K：技能
+         */
         SKILL,
-        /** G：子 Agent 规范 */
+        /**
+         * G：子 Agent 规范
+         */
         SUBAGENT
     }
 
@@ -71,7 +97,9 @@ public class HarnessChange {
         CREATE,
         UPDATE,
         DELETE,
-        /** 回滚操作，由 {@link HarnessJournal#revert(long)} 产生 */
+        /**
+         * 回滚操作，由 {@link HarnessJournal#revert(long)} 产生
+         */
         REVERT
     }
 }

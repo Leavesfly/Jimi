@@ -1,11 +1,11 @@
 package io.leavesfly.jimi.command.custom;
 
 import io.leavesfly.jimi.command.CommandRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import jakarta.annotation.PostConstruct;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 自定义命令注册表
- *
+ * <p>
  * 管理所有自定义命令的生命周期：加载、注册、查找、启用/禁用。
  * 在初始化时自动加载所有自定义命令，并将其注册到全局 CommandRegistry 中。
  */
@@ -36,6 +36,15 @@ public class CustomCommandRegistry {
      * 项目目录（可选，设置后会加载项目级命令）
      */
     private Path projectDirectory;
+
+    public CustomCommandRegistry forProject(Path project, CommandRegistry commands) {
+        CustomCommandRegistry copy = new CustomCommandRegistry();
+        copy.commandLoader = commandLoader;
+        copy.commandRegistry = commands;
+        copy.projectDirectory = project;
+        copy.loadAndRegisterCommands(project);
+        return copy;
+    }
 
     /**
      * 初始化时加载内置和用户级自定义命令

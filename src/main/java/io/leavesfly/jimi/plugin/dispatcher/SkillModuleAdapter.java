@@ -38,7 +38,9 @@ import java.util.List;
 @Component
 public class SkillModuleAdapter implements PluginModuleAdapter {
 
-    /** 子目录名约定 */
+    /**
+     * 子目录名约定
+     */
     public static final String SUBDIR = "skills";
 
     @Autowired
@@ -46,6 +48,13 @@ public class SkillModuleAdapter implements PluginModuleAdapter {
 
     @Autowired
     private SkillRegistry skillRegistry;
+
+    public SkillModuleAdapter forRegistry(SkillRegistry registry) {
+        SkillModuleAdapter copy = new SkillModuleAdapter();
+        copy.skillLoader = skillLoader;
+        copy.skillRegistry = registry;
+        return copy;
+    }
 
     @Override
     public String getModuleName() {

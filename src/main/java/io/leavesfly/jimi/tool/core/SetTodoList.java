@@ -9,14 +9,12 @@ import io.leavesfly.jimi.tool.SyncTool;
 import io.leavesfly.jimi.tool.ToolResult;
 import io.leavesfly.jimi.tool.ToolResultBuilder;
 import io.leavesfly.jimi.wire.Wire;
-
 import io.leavesfly.jimi.wire.message.TodoUpdateMessage;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -45,10 +43,16 @@ public class SetTodoList extends SyncTool<SetTodoList.Params> {
 
     private Session session;
 
-    @Autowired
     private Wire wire;
 
-    @Autowired
+    public void setWire(Wire wire) {
+        this.wire = wire;
+    }
+
+    /**
+     * 专用 ObjectMapper：开启缩进以便持久化的 todo JSON 可读，
+     * 不复用容器内的共享实例避免改动全局序列化行为
+     */
     private final ObjectMapper objectMapper;
 
     /**
@@ -175,28 +179,28 @@ public class SetTodoList extends SyncTool<SetTodoList.Params> {
                 "SetTodoList",
                 """
                         更新待办事项列表（Todo List），支持增量操作。
-                            
+                        
                         使用场景：
                         - 当一个任务包含多个子任务/里程碑时，用于拆解并追踪进度
                         - 当一次请求中包含多项任务时，用于统一维护它们的状态
-                            
+                        
                         操作模式：
                         - todos：覆盖模式 - 用新列表替换现有列表
                         - adds：增量添加 - 只添加新任务（不影响现有任务）
                         - updates：增量更新 - 只更新指定任务的状态
                         - deletes：增量删除 - 只删除指定的任务
-                            
+                        
                         持久化：
                         - 待办列表会自动保存，会话重启后不会丢失
                         - 可以只使用 adds/updates/deletes 进行增量操作，无需每次传入完整列表
-                            
+                        
                         示例 - 增量添加：
                         {
                           "adds": [
                             {"id": "task1", "title": "New task", "status": "Pending"}
                           ]
                         }
-                            
+                        
                         示例 - 增量更新：
                         {
                           "updates": [

@@ -5,7 +5,7 @@ package io.leavesfly.jimi.wire.message;
  * 所有通过 Wire 传递的消息都是此接口的实现
  */
 public interface WireMessage {
-    
+
     /**
      * 获取消息类型
      */

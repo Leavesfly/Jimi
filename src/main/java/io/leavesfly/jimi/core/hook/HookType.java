@@ -2,10 +2,10 @@ package io.leavesfly.jimi.core.hook;
 
 /**
  * Hook 类型枚举
- *
+ * <p>
  * 定义系统中可用的 Hook 触发点。
  * 对齐 Claude Code 标准事件类型，同时保留 Jimi 特有的扩展。
- *
+ * <p>
  * Claude Code 标准事件:
  * - PreToolUse / PostToolUse / PostToolUseFailure
  * - UserPromptSubmit

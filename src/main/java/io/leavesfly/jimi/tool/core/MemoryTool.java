@@ -46,20 +46,22 @@ public class MemoryTool extends SyncTool<MemoryTool.Params> {
     private static final String NAME = "Memory";
     private static final String DESCRIPTION =
             "管理项目的长期记忆。支持的操作：\n"
-            + "- read: 读取当前项目的完整记忆内容（MEMORY.md）\n"
-            + "- write: 覆盖写入指定 section 的内容（如 'User Preferences'、'Key Decisions'）\n"
-            + "- append: 向指定 section 追加一条记忆条目\n"
-            + "- search: 搜索历史会话记录（需要 query 参数），同时覆盖上下文压缩产生的归档历史\n"
-            + "- list_topics: 列出所有主题文件\n"
-            + "- read_topic: 读取指定主题文件的内容\n"
-            + "- write_topic: 写入主题文件\n\n"
-            + "当用户要求你'记住'某些偏好、决策或经验时，使用此工具将信息持久化到长期记忆中。";
+                    + "- read: 读取当前项目的完整记忆内容（MEMORY.md）\n"
+                    + "- write: 覆盖写入指定 section 的内容（如 'User Preferences'、'Key Decisions'）\n"
+                    + "- append: 向指定 section 追加一条记忆条目\n"
+                    + "- search: 搜索历史会话记录（需要 query 参数），同时覆盖上下文压缩产生的归档历史\n"
+                    + "- list_topics: 列出所有主题文件\n"
+                    + "- read_topic: 读取指定主题文件的内容\n"
+                    + "- write_topic: 写入主题文件\n\n"
+                    + "当用户要求你'记住'某些偏好、决策或经验时，使用此工具将信息持久化到长期记忆中。";
 
     private MemoryManager memoryManager;
     private String workDirPath;
     private Path sessionsDir;
 
-    /** 审计日志，为 null 时仅跳过审计、不影响写入 */
+    /**
+     * 审计日志，为 null 时仅跳过审计、不影响写入
+     */
     private HarnessJournal harnessJournal;
 
     public MemoryTool() {

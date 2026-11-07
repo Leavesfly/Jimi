@@ -2,10 +2,10 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.config.info.RefineConfig;
 import io.leavesfly.jimi.harness.RefineEngine;
 import io.leavesfly.jimi.harness.TrajectoryReader;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -53,7 +53,7 @@ public class RefineCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (!refineConfig.isEnabled()) {
             out.printWarning("自我改进未启用。请在 config.yml 中设置 refine.enabled: true");

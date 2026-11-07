@@ -63,13 +63,23 @@ class PluginLoaderTest {
         return Paths.get(url.toURI());
     }
 
+    /**
+     * 加载指定目录并只保留通过校验的插件规范。
+     */
+    private List<PluginSpec> loadAcceptedSpecs(Path pluginsRoot) {
+        return pluginLoader.loadAllFromDirectory(pluginsRoot, PluginScope.USER).stream()
+                .filter(PluginLoader.LoadedPlugin::isAccepted)
+                .map(PluginLoader.LoadedPlugin::getSpec)
+                .toList();
+    }
+
     @Test
-    @DisplayName("loadFromDirectory: 能加载 hello-world 测试插件")
+    @DisplayName("loadAllFromDirectory: 能加载 hello-world 测试插件")
     void loadHelloWorldPlugin() throws Exception {
         Path pluginsRoot = resolveTestPluginsDir();
         assertTrue(Files.isDirectory(pluginsRoot), "plugins root should exist");
 
-        List<PluginSpec> plugins = pluginLoader.loadFromDirectory(pluginsRoot, PluginScope.USER);
+        List<PluginSpec> plugins = loadAcceptedSpecs(pluginsRoot);
 
         assertFalse(plugins.isEmpty(), "should find at least hello-world plugin");
 
@@ -90,17 +100,16 @@ class PluginLoaderTest {
     }
 
     @Test
-    @DisplayName("loadFromDirectory: 目录不存在时返回空列表")
+    @DisplayName("loadAllFromDirectory: 目录不存在时返回空列表")
     void nonExistentDirReturnsEmpty() {
-        List<PluginSpec> plugins = pluginLoader.loadFromDirectory(
-                Paths.get("/nonexistent/jimi/plugins"), PluginScope.USER);
+        List<PluginSpec> plugins = loadAcceptedSpecs(Paths.get("/nonexistent/jimi/plugins"));
         assertTrue(plugins.isEmpty());
     }
 
     @Test
-    @DisplayName("loadFromDirectory: null 目录安全返回空列表")
+    @DisplayName("loadAllFromDirectory: null 目录安全返回空列表")
     void nullDirReturnsEmpty() {
-        List<PluginSpec> plugins = pluginLoader.loadFromDirectory(null, PluginScope.USER);
+        List<PluginSpec> plugins = loadAcceptedSpecs(null);
         assertTrue(plugins.isEmpty());
     }
 
@@ -108,7 +117,7 @@ class PluginLoaderTest {
     @DisplayName("checkCompatibility: hello-world 插件能通过兼容性校验")
     void compatibilityPassesForHelloWorld() throws Exception {
         Path pluginsRoot = resolveTestPluginsDir();
-        PluginSpec hello = pluginLoader.loadFromDirectory(pluginsRoot, PluginScope.USER).stream()
+        PluginSpec hello = loadAcceptedSpecs(pluginsRoot).stream()
                 .filter(p -> "hello-world".equals(p.getName()))
                 .findFirst()
                 .orElseThrow();
@@ -121,7 +130,7 @@ class PluginLoaderTest {
     @DisplayName("checkCompatibility: 当 Jimi 版本过低时拒绝")
     void compatibilityFailsWhenJimiTooOld() throws Exception {
         Path pluginsRoot = resolveTestPluginsDir();
-        PluginSpec hello = pluginLoader.loadFromDirectory(pluginsRoot, PluginScope.USER).stream()
+        PluginSpec hello = loadAcceptedSpecs(pluginsRoot).stream()
                 .filter(p -> "hello-world".equals(p.getName()))
                 .findFirst()
                 .orElseThrow();

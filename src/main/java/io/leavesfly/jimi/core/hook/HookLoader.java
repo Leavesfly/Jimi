@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Hook 加载器
- *
+ * <p>
  * 委托 YamlConfigLoader 实现三层加载（classpath → ~/.jimi/ → project/.jimi/）
  */
 @Slf4j

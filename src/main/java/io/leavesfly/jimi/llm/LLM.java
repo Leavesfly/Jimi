@@ -19,26 +19,27 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LLM {
-    
+
     /**
      * Chat Provider实例
      */
     private ChatProvider chatProvider;
-    
+
     /**
      * 最大上下文大小（Token数）
      */
     private int maxContextSize;
-    
+
     /**
      * 获取模型名称
      */
     public String getModelName() {
         return chatProvider != null ? chatProvider.getModelName() : "unknown";
     }
-    
+
     /**
      * 简单文本补全
+     *
      * @param prompt 提示词
      * @return 生成的文本内容
      */
@@ -46,7 +47,7 @@ public class LLM {
         if (chatProvider == null) {
             return Mono.error(new IllegalStateException("ChatProvider not configured"));
         }
-        
+
         List<Message> messages = Collections.singletonList(Message.user(prompt));
         return chatProvider.generate(null, messages, null)
                 .map(result -> {

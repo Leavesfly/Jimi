@@ -10,8 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +32,14 @@ public class LoopStateManager {
 
     @Autowired
     private LoopEngineeringConfig config;
+    private Path sessionState;
+
+    public LoopStateManager forSession(Path path) {
+        LoopStateManager copy = new LoopStateManager();
+        copy.config = config;
+        copy.sessionState = path.toAbsolutePath().normalize();
+        return copy;
+    }
 
     /**
      * 读取状态文件内容
@@ -137,23 +143,23 @@ public class LoopStateManager {
     public String initializeState(Path workDir, String stateFile, String goalCondition, String verifyCommand) {
         String now = LocalDateTime.now().format(DATE_FORMAT);
         String template = String.format("""
-                # Loop Progress
-                
-                ## 当前目标
-                - **开始时间**: %s
-                - **目标**: %s
-                - **验证命令**: %s
-                
-                ## 已完成
-                
-                ## 进行中
-                
-                ## 待处理
-                
-                ## 统计
-                - 总迭代: 0
-                - Token 消耗: 0
-                """, now, goalCondition,
+                        # Loop Progress
+                        
+                        ## 当前目标
+                        - **开始时间**: %s
+                        - **目标**: %s
+                        - **验证命令**: %s
+                        
+                        ## 已完成
+                        
+                        ## 进行中
+                        
+                        ## 待处理
+                        
+                        ## 统计
+                        - 总迭代: 0
+                        - Token 消耗: 0
+                        """, now, goalCondition,
                 (verifyCommand == null || verifyCommand.isBlank()) ? NO_VERIFY_COMMAND : verifyCommand);
 
         writeState(workDir, stateFile, template);
@@ -249,6 +255,7 @@ public class LoopStateManager {
     // ==================== 内部方法 ====================
 
     private Path resolveStatePath(Path workDir, String stateFile) {
+        if (sessionState != null) return sessionState;
         if (stateFile == null || stateFile.isEmpty()) {
             stateFile = config.getDefaultStateFile();
         }

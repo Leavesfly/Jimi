@@ -3,11 +3,11 @@ package io.leavesfly.jimi.tool.core;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.leavesfly.jimi.harness.HarnessChange;
 import io.leavesfly.jimi.harness.HarnessJournal;
-import io.leavesfly.jimi.tool.AbstractTool;
-import io.leavesfly.jimi.tool.ToolResult;
 import io.leavesfly.jimi.skill.SkillRegistry;
 import io.leavesfly.jimi.skill.SkillSpec;
 import io.leavesfly.jimi.skill.SkillsInstaller;
+import io.leavesfly.jimi.tool.AbstractTool;
+import io.leavesfly.jimi.tool.ToolResult;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,7 +25,7 @@ import java.util.Optional;
 
 /**
  * 技能管理工具，赋予 Agent 自主学习和管理技能的能力。
- * 
+ * <p>
  * 这是实现 AI 渐进式披露 Skill 的核心工具，让 Agent 能够：
  * 1. 列出可用技能摘要（list）
  * 2. 按需加载技能完整内容（invoke）
@@ -33,7 +33,7 @@ import java.util.Optional;
  * 4. 创建新技能固化经验（create）
  * 5. 编辑已有技能优化内容（edit）
  * 6. 删除不需要的技能（remove）
- * 
+ * <p>
  * 设计理念：
  * - 渐进式披露：初始只提供摘要，按需加载完整内容
  * - 大模型主导：由 LLM 决定何时需要加载技能
@@ -45,23 +45,31 @@ import java.util.Optional;
 public class SkillsTool extends AbstractTool<SkillsTool.Params> {
 
     private static final String NAME = "Skills";
-    private static final String DESCRIPTION = 
+    private static final String DESCRIPTION =
             "管理和调用技能：列出所有技能（list）、加载技能完整内容（invoke）、" +
-            "安装技能（install，支持 GitHub 仓库或压缩包 URL）、创建新技能（create）、" +
-            "编辑现有技能（edit）或删除技能（remove）。" +
-            "使用 invoke 操作加载技能时，会返回技能的完整指令内容和所在目录路径。";
+                    "安装技能（install，支持 GitHub 仓库或压缩包 URL）、创建新技能（create）、" +
+                    "编辑现有技能（edit）或删除技能（remove）。" +
+                    "使用 invoke 操作加载技能时，会返回技能的完整指令内容和所在目录路径。";
 
     @Autowired
     private SkillRegistry skillRegistry;
-    
+
+    public void setSkillRegistry(SkillRegistry skillRegistry) {
+        this.skillRegistry = skillRegistry;
+    }
+
     @Autowired(required = false)
     private SkillsInstaller skillsInstaller;
 
-    /** 审计日志，为 null 时仅跳过审计、不影响技能写入 */
+    /**
+     * 审计日志，为 null 时仅跳过审计、不影响技能写入
+     */
     @Autowired(required = false)
     private HarnessJournal harnessJournal;
 
-    /** 工作目录绝对路径，审计日志存储位置的基准 */
+    /**
+     * 工作目录绝对路径，审计日志存储位置的基准
+     */
     private String workDirPath;
 
     public SkillsTool() {
@@ -87,6 +95,18 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
         }
         harnessJournal.record(workDirPath, "manual", HarnessChange.Kind.SKILL,
                 op, skillName, before, after);
+    }
+
+    @Override
+    public io.leavesfly.jimi.core.permission.ToolRisk getRisk() {
+        // install 会从远端仓库拉取并落盘技能包，等于引入外部内容影响后续行为，
+        // create/edit/remove 也在修改 Agent 自身的能力集，因此默认需要审批。
+        return io.leavesfly.jimi.core.permission.ToolRisk.EXTERNAL;
+    }
+
+    @Override
+    public List<String> getPermissionTargetFields() {
+        return List.of("repo", "name");
     }
 
     @Override
@@ -129,12 +149,12 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
      */
     private ToolResult executeList() {
         List<SkillSpec> skills = skillRegistry.getAllSkills();
-        
+
         if (skills.isEmpty()) {
             return ToolResult.ok(
                     "没有安装任何技能。\n\n您可以：\n" +
-                    "- 从 GitHub 安装：使用 action='install' 和 repo='owner/repo'\n" +
-                    "- 创建新技能：使用 action='create' 并指定 name、description 和 content",
+                            "- 从 GitHub 安装：使用 action='install' 和 repo='owner/repo'\n" +
+                            "- 创建新技能：使用 action='create' 并指定 name、description 和 content",
                     "无技能"
             );
         }
@@ -222,7 +242,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
 
         try {
             SkillSpec installed;
-            
+
             // 判断是 URL 还是 GitHub repo
             if (repo.startsWith("http://") || repo.startsWith("https://")) {
                 // URL 安装（压缩包）
@@ -263,7 +283,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
         String name = requireParam(params.getName(), "name", "create");
         String content = requireParam(params.getContent(), "content", "create");
         String description = params.getDescription();
-        
+
         if (description == null || description.isEmpty()) {
             description = "用户创建的技能";
         }
@@ -279,7 +299,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
         try {
             SkillSpec created = skillRegistry.createSkill(name, description, content);
             recordSkillChange(HarnessChange.Op.CREATE, name, null, created.getContent());
-            
+
             return ToolResult.ok(
                     String.format("技能 '%s' 创建成功！\n\n路径: %s",
                             created.getName(),
@@ -314,7 +334,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
             String before = skillRegistry.findByName(name).map(SkillSpec::getContent).orElse(null);
             SkillSpec edited = skillRegistry.editSkill(name, content);
             recordSkillChange(HarnessChange.Op.UPDATE, name, before, edited.getContent());
-            
+
             return ToolResult.ok(
                     String.format("技能 '%s' 更新成功！", edited.getName()),
                     "编辑成功: " + name
@@ -344,7 +364,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
         }
 
         SkillSpec skill = skillOpt.get();
-        
+
         // 只能删除用户安装的全局技能
         if (skill.getScope() != SkillSpec.SkillScope.GLOBAL) {
             return ToolResult.error(
@@ -357,7 +377,7 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
             String before = skill.getContent();
             skillRegistry.uninstall(name);
             recordSkillChange(HarnessChange.Op.DELETE, name, before, null);
-            
+
             return ToolResult.ok(
                     String.format("技能 '%s' 已删除。", name),
                     "删除成功: " + name
@@ -391,15 +411,15 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Params {
-        
+
         @JsonPropertyDescription(
                 "要执行的操作：" +
-                "'list' - 列出所有已安装的技能; " +
-                "'invoke' - 加载技能完整内容（需要 name 参数）; " +
-                "'install' - 安装技能（需要 repo 参数，支持 GitHub 仓库如 'owner/repo' 或压缩包 URL）; " +
-                "'create' - 创建新技能（需要 name、content 参数，可选 description）; " +
-                "'edit' - 更新现有技能内容（需要 name、content 参数）; " +
-                "'remove' - 删除指定技能（需要 name 参数）"
+                        "'list' - 列出所有已安装的技能; " +
+                        "'invoke' - 加载技能完整内容（需要 name 参数）; " +
+                        "'install' - 安装技能（需要 repo 参数，支持 GitHub 仓库如 'owner/repo' 或压缩包 URL）; " +
+                        "'create' - 创建新技能（需要 name、content 参数，可选 description）; " +
+                        "'edit' - 更新现有技能内容（需要 name、content 参数）; " +
+                        "'remove' - 删除指定技能（需要 name 参数）"
         )
         private String action;
 
@@ -410,14 +430,14 @@ public class SkillsTool extends AbstractTool<SkillsTool.Params> {
 
         @JsonPropertyDescription(
                 "安装来源。install 操作必需。支持以下格式：\n" +
-                "- GitHub 仓库：'owner/repo' 或 'owner/repo/skill-name'\n" +
-                "- 压缩包 URL：'https://example.com/skill.zip'"
+                        "- GitHub 仓库：'owner/repo' 或 'owner/repo/skill-name'\n" +
+                        "- 压缩包 URL：'https://example.com/skill.zip'"
         )
         private String repo;
 
         @JsonPropertyDescription(
                 "技能内容。create 和 edit 操作必需。" +
-                "应为 Markdown 格式的技能指令内容。"
+                        "应为 Markdown 格式的技能指令内容。"
         )
         private String content;
 

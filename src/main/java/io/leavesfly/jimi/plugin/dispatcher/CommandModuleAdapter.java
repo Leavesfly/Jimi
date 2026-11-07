@@ -36,7 +36,9 @@ import java.util.List;
 @Component
 public class CommandModuleAdapter implements PluginModuleAdapter {
 
-    /** 子目录名约定 */
+    /**
+     * 子目录名约定
+     */
     public static final String SUBDIR = "commands";
 
     @Autowired
@@ -44,6 +46,13 @@ public class CommandModuleAdapter implements PluginModuleAdapter {
 
     @Autowired
     private CustomCommandRegistry customCommandRegistry;
+
+    public CommandModuleAdapter forRegistry(CustomCommandRegistry registry) {
+        CommandModuleAdapter copy = new CommandModuleAdapter();
+        copy.yamlConfigLoader = yamlConfigLoader;
+        copy.customCommandRegistry = registry;
+        return copy;
+    }
 
     @Override
     public String getModuleName() {

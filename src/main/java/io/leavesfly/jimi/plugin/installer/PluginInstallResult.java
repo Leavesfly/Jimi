@@ -18,13 +18,19 @@ import java.nio.file.Path;
 @Getter
 public final class PluginInstallResult {
 
-    /** 解析后的插件规范 */
+    /**
+     * 解析后的插件规范
+     */
     private final PluginSpec spec;
 
-    /** 安装目标目录 */
+    /**
+     * 安装目标目录
+     */
     private final Path installedDir;
 
-    /** 原始安装来源（如 {@code owner/repo}、{@code https://...zip}、本地路径） */
+    /**
+     * 原始安装来源（如 {@code owner/repo}、{@code https://...zip}、本地路径）
+     */
     private final String source;
 
     public PluginInstallResult(PluginSpec spec, Path installedDir, String source) {

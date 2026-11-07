@@ -1,20 +1,20 @@
 package io.leavesfly.jimi.core.agent;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.leavesfly.jimi.exception.AgentSpecException;
 import io.leavesfly.jimi.team.TeamSpec;
 import io.leavesfly.jimi.team.TeamStrategy;
 import io.leavesfly.jimi.team.TeamTaskSpec;
 import io.leavesfly.jimi.team.TeammateSpec;
-import io.leavesfly.jimi.exception.AgentSpecException;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
-import reactor.core.publisher.Mono;
 import org.springframework.stereotype.Service;
-import jakarta.annotation.PostConstruct;
+import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,14 +22,10 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Agent规范加载器
@@ -52,6 +48,22 @@ class AgentSpecLoader {
     private Path agentsRootDir;
 
     private final Map<Path, AgentSpec> specCache = new ConcurrentHashMap<>();
+
+    AgentSpecLoader forProject(Path project) {
+        AgentSpecLoader copy = new AgentSpecLoader();
+        copy.yamlObjectMapper = yamlObjectMapper;
+        copy.preloadAllSpecs();
+        Path originalRoot = copy.agentsRootDir;
+        for (Path directory : List.of(Paths.get(System.getProperty("user.home"), ".jimi", "agents"), project.resolve(".jimi/agents"))) {
+            if (Files.isDirectory(directory)) {
+                copy.agentsRootDir = directory;
+                copy.preloadFromFileSystem();
+                if (Files.exists(directory.resolve(DEFAULT_AGENT_RELATIVE_PATH))) originalRoot = directory;
+            }
+        }
+        copy.agentsRootDir = originalRoot;
+        return copy;
+    }
 
     @PostConstruct
     void preloadAllSpecs() {
@@ -112,19 +124,20 @@ class AgentSpecLoader {
         }
         try {
             // 递归查找 agent.yaml 和 agent.md（Claude Code 格式），支持多级目录
-            Files.walk(agentsRootDir)
-                    .filter(path -> {
-                        String fileName = path.getFileName().toString();
-                        return fileName.equals("agent.yaml") || fileName.equals("agent.md");
-                    })
-                    .forEach(specFile -> {
-                        try {
-                            loadAgentSpec(specFile).block();
-                            log.debug("Preloaded agent spec: {}", specFile);
-                        } catch (Exception e) {
-                            log.warn("Failed to preload agent spec: {}", specFile, e);
-                        }
-                    });
+            try (Stream<Path> walk = Files.walk(agentsRootDir)) {
+                walk.filter(path -> {
+                            String fileName = path.getFileName().toString();
+                            return fileName.equals("agent.yaml") || fileName.equals("agent.md");
+                        })
+                        .forEach(specFile -> {
+                            try {
+                                loadAgentSpec(specFile).block();
+                                log.debug("Preloaded agent spec: {}", specFile);
+                            } catch (Exception e) {
+                                log.warn("Failed to preload agent spec: {}", specFile, e);
+                            }
+                        });
+            }
         } catch (IOException e) {
             log.warn("Failed to walk agents directory: {}", agentsRootDir, e);
         }
@@ -209,7 +222,7 @@ class AgentSpecLoader {
      * <p>frontmatter 部分解析为配置，body 部分成为 inlineSystemPrompt。
      * 如果文件不以 {@code ---} 开头，说明不是 agent 定义，抛出异常跳过。
      *
-     * @param mdFile     .md 文件路径
+     * @param mdFile      .md 文件路径
      * @param isClasspath 是否为 classpath 资源
      * @return 解析后的 AgentSpec
      */
@@ -362,7 +375,7 @@ class AgentSpecLoader {
     }
 
     private void resolveSystemPromptPath(AgentSpec.AgentSpecBuilder builder, Map<String, Object> data,
-                                          Path agentFile, String agentDirIdentifier, boolean isClasspath) {
+                                         Path agentFile, String agentDirIdentifier, boolean isClasspath) {
         String promptFile = (String) data.getOrDefault("system_prompt",
                 data.get("system_prompt_path"));
         if (promptFile == null) {

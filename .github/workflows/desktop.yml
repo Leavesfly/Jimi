@@ -1,0 +1,55 @@
+name: Desktop Native Build
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'scripts/package-desktop.py'
+      - '.github/workflows/desktop.yml'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15-intel, windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 无账户核心测试
+        run: mvn -B '-Dtest=RunControllerTest,DesktopContractsTest,ExecutionResourcesTest,JimiEngineWireRegistrationTest,SubEngineFactoryTest,SpringContextWiringTest,*Permission*Test,*Checkpoint*Test' test
+      - name: 整理本机桌面依赖
+        run: mvn -B -Pdesktop-dist -DskipTests package
+      - name: 无显示环境的 CLI
+        run: java -Djava.awt.headless=true -jar target/jimi-0.1.0-exec.jar --help
+      - name: 原生控件与退出测试
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            xvfb-run -a mvn -B -Dtest=DesktopUiSmokeTest -Djimi.test.desktop=true '-Djimi.test.jvmArgs=--module-path target/desktop/modules --add-modules javafx.controls' test
+          else
+            mvn -B -Dtest=DesktopUiSmokeTest -Djimi.test.desktop=true '-Djimi.test.jvmArgs=--module-path target/desktop/modules --add-modules javafx.controls' test
+          fi
+      - name: 构建应用镜像并验证同一入口
+        run: python scripts/package-desktop.py --skip-build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            target/desktop-dist/JimiDesktop*
+            target/desktop-smoke.png
+            target/surefire-reports/

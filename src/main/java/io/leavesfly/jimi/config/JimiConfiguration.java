@@ -8,13 +8,9 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.leavesfly.jimi.config.info.*;
 import io.leavesfly.jimi.core.compaction.Compaction;
 import io.leavesfly.jimi.core.compaction.SimpleCompaction;
-
-import io.leavesfly.jimi.core.sandbox.SandboxValidator;
 import io.leavesfly.jimi.exception.ConfigException;
 import io.leavesfly.jimi.memory.MemoryConsolidator;
 import io.leavesfly.jimi.memory.MemoryManager;
-import io.leavesfly.jimi.wire.Wire;
-import io.leavesfly.jimi.wire.WireImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,17 +50,20 @@ public class JimiConfiguration {
 
         return mapper;
     }
-    
+
     /**
      * Wire Bean - 消息总线
-     * 全局单例，用于 Engine 内部消息传递
-     * 使用 share() 确保所有订阅者共享同一个流，避免重复消息
+     * <p>
+     * Engine 与客户端之间的双向消息传递必须按会话隔离。
+     * <p>
+     * 底层是 {@code Sinks.many().multicast().onBackpressureBuffer()}：
+     * <b>每一条消息会投递给当下所有订阅者</b>。因此上行请求通道
+     * （{@code asRequestFlux()}）只能有一个消费者：若多个 Engine 同时订阅，
+     * 一次用户输入会被每个 Engine 各执行一遍。详见
+     * {@code JimiEngine} 中仅主 Agent 注册 {@code WireRequestHandler} 的约束。
      */
-    @Bean
-    public Wire wire() {
-        return new WireImpl();
-    }
-    
+    // Wire 由 JimiFactory 按会话创建，不在应用容器中注册。
+
     /**
      * Compaction Bean - 上下文压缩策略
      * 全局单例，提供默认的 SimpleCompaction 实现
@@ -73,7 +72,7 @@ public class JimiConfiguration {
     public Compaction compaction() {
         return new SimpleCompaction();
     }
-    
+
 
     /**
      * YAML ObjectMapper Bean - YAML 序列化/反序列化
@@ -105,10 +104,14 @@ public class JimiConfiguration {
      * 子配置 Bean —— 从 JimiConfig 中提取，供其他 Bean 注入使用
      */
     @Bean
-    public MetaToolConfig metaToolConfig(JimiConfig jimiConfig) { return jimiConfig.getMetaTool(); }
+    public MetaToolConfig metaToolConfig(JimiConfig jimiConfig) {
+        return jimiConfig.getMetaTool();
+    }
 
     @Bean
-    public MemoryConfig memoryConfig(JimiConfig jimiConfig) { return jimiConfig.getMemory(); }
+    public MemoryConfig memoryConfig(JimiConfig jimiConfig) {
+        return jimiConfig.getMemory();
+    }
 
     @Bean
     public MemoryManager memoryManager(MemoryConfig memoryConfig) {
@@ -118,11 +121,6 @@ public class JimiConfiguration {
     @Bean
     public MemoryConsolidator memoryConsolidator(MemoryManager memoryManager) {
         return new MemoryConsolidator(memoryManager);
-    }
-
-    @Bean
-    public SandboxValidator sandboxValidator(JimiConfig jimiConfig) {
-        return new SandboxValidator(jimiConfig.getSandbox(), null);
     }
 
     @Bean

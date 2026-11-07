@@ -10,50 +10,50 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class AgentCommandProcessor implements InputProcessor {
-    
+
     @Override
     public boolean canProcess(String input) {
         // 默认处理器，处理所有其他输入
         return true;
     }
-    
+
     @Override
     public int getPriority() {
         return 100; // 最低优先级
     }
-    
+
     @Override
     public boolean process(String input, ShellContext context) throws Exception {
         OutputFormatter out = context.getOutputFormatter();
-        
+
         out.printInfo("执行: " + input);
-        
+
         try {
             // 运行 Engine，阻塞等待完成
             context.getEngineClient().runCommand(input).block();
-            
+
             // 如果成功，打印完成消息
             out.printSuccess("✓ 完成");
-            
+
         } catch (Exception e) {
             // 处理各种异常
             handleExecutionError(e, out);
         }
-        
+
         return true;
     }
-    
+
     /**
      * 处理执行错误
      */
     private void handleExecutionError(Exception e, OutputFormatter out) {
         log.error("Error executing agent command", e);
-        
+
         String errorMsg = e.getMessage();
         if (errorMsg == null) {
             errorMsg = e.getClass().getSimpleName();
         }
-        
+
         // 根据异常类型给出友好提示
         if (errorMsg.contains("LLMNotSet")) {
             out.printError("LLM 未配置。请设置 KIMI_API_KEY 环境变量。");

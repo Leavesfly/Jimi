@@ -36,10 +36,14 @@ import java.util.List;
 @Component
 public class HarnessStateSnapshot {
 
-    /** 快照消息的固定前缀，用于去重识别 */
+    /**
+     * 快照消息的固定前缀，用于去重识别
+     */
     static final String SNAPSHOT_PREFIX = "[Harness State]";
 
-    /** 快照内容上限（字符），超出则截断并提示改用工具读全文 */
+    /**
+     * 快照内容上限（字符），超出则截断并提示改用工具读全文
+     */
     private static final int MAX_SNAPSHOT_CHARS = 8000;
 
     private final HarnessJournal harnessJournal;

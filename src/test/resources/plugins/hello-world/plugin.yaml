@@ -20,11 +20,4 @@ provides:
   agents:
     - hello-agent
 
-defaults:
-  enabled: true
-  modules:
-    skills: true
-    hooks: true
-    commands: true
-    mcp: true
-    agents: true
+enabled: true

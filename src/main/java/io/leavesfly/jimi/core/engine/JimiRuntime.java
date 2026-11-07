@@ -1,12 +1,11 @@
 package io.leavesfly.jimi.core.engine;
 
 import io.leavesfly.jimi.config.JimiConfig;
+import io.leavesfly.jimi.core.approval.Approval;
 import io.leavesfly.jimi.core.engine.context.BuiltinSystemPromptArgs;
+import io.leavesfly.jimi.core.session.Session;
 import io.leavesfly.jimi.core.session.SessionManager;
 import io.leavesfly.jimi.llm.LLM;
-import io.leavesfly.jimi.core.session.Session;
-import io.leavesfly.jimi.core.approval.Approval;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -20,14 +19,14 @@ import java.time.format.DateTimeFormatter;
 /**
  * JimiRuntime 运行时上下文
  * 包含 Agent 运行所需的所有全局状态和服务
- * 
+ * <p>
  * 功能特性：
  * 1. 配置管理（JimiConfig）
  * 2. LLM 实例（LLM）
  * 3. 会话信息（Session）
  * 4. 内置参数（BuiltinSystemPromptArgs）
  * 5. 审批服务（Approval）
- * 
+ * <p>
  * 设计理念：
  * - JimiRuntime 自行构建内置参数，封装环境信息收集逻辑
  * - 对外提供 Builder，简化创建过程
@@ -64,6 +63,26 @@ public class JimiRuntime {
      */
     private Approval approval;
 
+    private io.leavesfly.jimi.wire.Wire wire;
+    private io.leavesfly.jimi.core.session.SessionResources resources = new io.leavesfly.jimi.core.session.SessionResources();
+    private io.leavesfly.jimi.app.WorkspaceRuntime workspace;
+
+    /**
+     * 子执行拥有固定的事件身份，共享所属会话资源。
+     */
+    public JimiRuntime childRuntime() {
+        JimiRuntime child = new JimiRuntime();
+        child.config = config;
+        child.llm = llm;
+        child.session = session;
+        child.builtinArgs = builtinArgs;
+        child.approval = approval;
+        child.wire = wire instanceof io.leavesfly.jimi.wire.SessionWire scoped ? scoped.child() : wire;
+        child.resources = resources;
+        child.workspace = workspace;
+        return child;
+    }
+
     /**
      * 获取工作目录
      */
@@ -84,16 +103,16 @@ public class JimiRuntime {
     public boolean isYoloMode() {
         return approval != null && approval.isYolo();
     }
-    
+
     // ==================== Builder 模式 ====================
-    
+
     /**
      * 创建 JimiRuntime Builder
      */
     public static Builder builder() {
         return new Builder();
     }
-    
+
     /**
      * JimiRuntime 构建器
      * 负责构建 BuiltinSystemPromptArgs，封装环境信息收集逻辑
@@ -111,22 +130,22 @@ public class JimiRuntime {
             this.config = config;
             return this;
         }
-        
+
         public Builder llm(LLM llm) {
             this.llm = llm;
             return this;
         }
-        
+
         public Builder session(Session session) {
             this.session = session;
             return this;
         }
-        
+
         public Builder approval(Approval approval) {
             this.approval = approval;
             return this;
         }
-        
+
         /**
          * 设置 SessionManager（用于构建 builtinArgs）
          */
@@ -134,7 +153,7 @@ public class JimiRuntime {
             this.sessionManager = sessionManager;
             return this;
         }
-        
+
         /**
          * 设置技能摘要（渐进式披露）
          */
@@ -159,13 +178,19 @@ public class JimiRuntime {
             if (session == null) {
                 throw new IllegalArgumentException("session is required");
             }
-            
+
             // 自动构建 builtinArgs
             BuiltinSystemPromptArgs builtinArgs = createBuiltinArgs();
-            
-            return new JimiRuntime(config, llm, session, builtinArgs, approval);
+
+            JimiRuntime runtime = new JimiRuntime();
+            runtime.config = config;
+            runtime.llm = llm;
+            runtime.session = session;
+            runtime.builtinArgs = builtinArgs;
+            runtime.approval = approval;
+            return runtime;
         }
-        
+
         /**
          * 构建内置系统提示词参数
          * 封装环境信息收集逻辑：当前时间、工作目录、文件列表、Agent文档、技能摘要
@@ -173,11 +198,11 @@ public class JimiRuntime {
         private BuiltinSystemPromptArgs createBuiltinArgs() {
             String now = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
             Path workDir = session.getWorkDir().toAbsolutePath();
-            
+
             // 列出工作目录文件列表（非递归）
             StringBuilder lsBuilder = new StringBuilder();
-            try {
-                Files.list(workDir).forEach(p -> {
+            try (var entries = Files.list(workDir)) {
+                entries.forEach(p -> {
                     String type = Files.isDirectory(p) ? "dir" : "file";
                     lsBuilder.append(type).append("  ").append(p.getFileName().toString()).append("\n");
                 });
@@ -185,12 +210,12 @@ public class JimiRuntime {
                 log.warn("Failed to list work dir: {}", workDir, e);
             }
             String workDirLs = lsBuilder.toString().trim();
-            
+
             // 从 SessionManager 缓存加载 AGENTS.md（避免重复 I/O）
-            String agentsMd = sessionManager != null 
-                ? sessionManager.loadAgentsMd(workDir) 
-                : "";
-            
+            String agentsMd = sessionManager != null
+                    ? sessionManager.loadAgentsMd(workDir)
+                    : "";
+
             return BuiltinSystemPromptArgs.builder()
                     .jimiNow(now)
                     .jimiWorkDir(workDir)

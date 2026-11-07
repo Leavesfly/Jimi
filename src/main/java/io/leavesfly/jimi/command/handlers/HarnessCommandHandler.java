@@ -2,10 +2,10 @@ package io.leavesfly.jimi.command.handlers;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.harness.HarnessChange;
 import io.leavesfly.jimi.harness.HarnessJournal;
 import io.leavesfly.jimi.harness.HarnessStore;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -29,10 +29,14 @@ import java.util.List;
 @Component
 public class HarnessCommandHandler implements CommandHandler {
 
-    /** 日志默认展示条数 */
+    /**
+     * 日志默认展示条数
+     */
     private static final int DEFAULT_LOG_LIMIT = 20;
 
-    /** 详情视图中前后内容的截断长度 */
+    /**
+     * 详情视图中前后内容的截断长度
+     */
     private static final int DETAIL_SNIPPET_LIMIT = 600;
 
     @Autowired
@@ -63,7 +67,7 @@ public class HarnessCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
         String workDirPath = context.getEngineClient().getWorkDir().toAbsolutePath().toString();
 
         String subCommand = context.getArg(0);
@@ -88,7 +92,7 @@ public class HarnessCommandHandler implements CommandHandler {
     /**
      * 展示变更审计日志
      */
-    private void showLog(OutputFormatter out, String workDirPath, int limit) {
+    private void showLog(CommandOutput out, String workDirPath, int limit) {
         List<HarnessChange> changes = harnessJournal.list(workDirPath, limit);
         if (changes.isEmpty()) {
             out.printInfo("暂无 harness 变更记录");
@@ -115,7 +119,7 @@ public class HarnessCommandHandler implements CommandHandler {
     /**
      * 展示单条变更的前后内容
      */
-    private void showDetail(OutputFormatter out, String workDirPath, String idArg) {
+    private void showDetail(CommandOutput out, String workDirPath, String idArg) {
         Long id = parseId(out, idArg);
         if (id == null) {
             return;
@@ -141,7 +145,7 @@ public class HarnessCommandHandler implements CommandHandler {
     /**
      * 回滚指定变更
      */
-    private void revert(OutputFormatter out, String workDirPath, String idArg) {
+    private void revert(CommandOutput out, String workDirPath, String idArg) {
         Long id = parseId(out, idArg);
         if (id == null) {
             return;
@@ -158,7 +162,7 @@ public class HarnessCommandHandler implements CommandHandler {
     /**
      * 列出指定组件类型下的目标
      */
-    private void listTargets(OutputFormatter out, String workDirPath, String kindArg) {
+    private void listTargets(CommandOutput out, String workDirPath, String kindArg) {
         if (kindArg == null || kindArg.isBlank()) {
             out.printError("请指定组件类型: prompt / memory / skill / subagent");
             return;
@@ -182,7 +186,7 @@ public class HarnessCommandHandler implements CommandHandler {
         targets.forEach(target -> out.println("  - " + target));
     }
 
-    private void showHelp(OutputFormatter out) {
+    private void showHelp(CommandOutput out) {
         out.printStatus("harness 命令用法");
         out.println("  /harness log [limit]        查看变更审计日志（默认 " + DEFAULT_LOG_LIMIT + " 条）");
         out.println("  /harness show <id>          查看某条变更的前后内容");
@@ -193,7 +197,7 @@ public class HarnessCommandHandler implements CommandHandler {
     /**
      * 解析记录 ID，失败时输出错误并返回 null
      */
-    private Long parseId(OutputFormatter out, String idArg) {
+    private Long parseId(CommandOutput out, String idArg) {
         if (idArg == null || idArg.isBlank()) {
             out.printError("请指定变更记录 ID");
             return null;

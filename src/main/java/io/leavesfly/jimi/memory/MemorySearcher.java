@@ -46,10 +46,14 @@ public class MemorySearcher {
      */
     private static final Pattern SESSION_FILE_PATTERN = Pattern.compile(".*\\.jsonl(\\.\\d+)?$");
 
-    /** 归档文件名模式，捕获组 1 为会话名，捕获组 2 为轮转序号 */
+    /**
+     * 归档文件名模式，捕获组 1 为会话名，捕获组 2 为轮转序号
+     */
     private static final Pattern ARCHIVE_FILE_PATTERN = Pattern.compile("^(.*)\\.jsonl\\.(\\d+)$");
 
-    /** 轮转序号告警阈值（上限为 999，见 JSONLContextRepository.getNextRotationPath） */
+    /**
+     * 轮转序号告警阈值（上限为 999，见 JSONLContextRepository.getNextRotationPath）
+     */
     private static final int ROTATION_WARN_THRESHOLD = 900;
 
     /**

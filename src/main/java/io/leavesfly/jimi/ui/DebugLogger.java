@@ -89,11 +89,11 @@ public class DebugLogger {
     /**
      * 记录 LLM 响应完成
      *
-     * @param contentLength 内容长度
-     * @param toolCallCount 工具调用数量
-     * @param promptTokens  输入 Token 数
+     * @param contentLength    内容长度
+     * @param toolCallCount    工具调用数量
+     * @param promptTokens     输入 Token 数
      * @param completionTokens 输出 Token 数
-     * @param totalTokens   总 Token 数
+     * @param totalTokens      总 Token 数
      */
     public static void logLLMResponse(int contentLength, int toolCallCount,
                                       int promptTokens, int completionTokens, int totalTokens) {

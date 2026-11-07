@@ -2,15 +2,14 @@ package io.leavesfly.jimi.core.engine.context;
 
 import io.leavesfly.jimi.core.compaction.Compaction;
 import io.leavesfly.jimi.core.engine.EngineConstants;
-import io.leavesfly.jimi.memory.MemoryManager;
-import io.leavesfly.jimi.memory.MemoryStore;
-import io.leavesfly.jimi.memory.TopicMatcher;
-
 import io.leavesfly.jimi.llm.LLM;
 import io.leavesfly.jimi.llm.message.ContentPart;
 import io.leavesfly.jimi.llm.message.Message;
 import io.leavesfly.jimi.llm.message.MessageRole;
 import io.leavesfly.jimi.llm.message.TextPart;
+import io.leavesfly.jimi.memory.MemoryManager;
+import io.leavesfly.jimi.memory.MemoryStore;
+import io.leavesfly.jimi.memory.TopicMatcher;
 import io.leavesfly.jimi.skill.SkillRegistry;
 import io.leavesfly.jimi.wire.Wire;
 import io.leavesfly.jimi.wire.message.CompactionBegin;
@@ -37,7 +36,6 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class ContextManager {
-    @Autowired
     private Wire wire;
     @Autowired(required = false)
     private SkillRegistry skillRegistry;
@@ -49,8 +47,13 @@ public class ContextManager {
     /**
      * 设置依赖（用于 Spring Bean 注入后设置依赖）
      */
-    public void setWire(Wire wire) {
-        this.wire = wire;
+    public ContextManager forRuntime(io.leavesfly.jimi.core.engine.JimiRuntime runtime) {
+        ContextManager copy = new ContextManager();
+        copy.wire = runtime.getWire();
+        copy.skillRegistry = runtime.getWorkspace() != null ? runtime.getWorkspace().skills() : skillRegistry;
+        copy.memoryManager = memoryManager;
+        copy.harnessStateSnapshot = harnessStateSnapshot;
+        return copy;
     }
 
 
@@ -178,12 +181,9 @@ public class ContextManager {
     }
 
 
-
-
-
     /**
      * 获取技能摘要（用于 System Prompt 注入）
-     * 
+     *
      * @return 技能摘要 Markdown 字符串，如果没有技能则返回空字符串
      */
     public String getSkillsSummary() {

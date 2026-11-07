@@ -8,11 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
@@ -138,11 +134,17 @@ public class SubagentRunRegistry {
      * 运行状态
      */
     public enum State {
-        /** 后台执行中 */
+        /**
+         * 后台执行中
+         */
         RUNNING,
-        /** 已成功结束 */
+        /**
+         * 已成功结束
+         */
         COMPLETED,
-        /** 执行失败 */
+        /**
+         * 执行失败
+         */
         FAILED
     }
 

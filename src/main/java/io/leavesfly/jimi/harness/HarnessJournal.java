@@ -31,12 +31,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Component
 public class HarnessJournal {
 
-    /** 日志文件相对工作目录的路径 */
+    /**
+     * 日志文件相对工作目录的路径
+     */
     private static final String JOURNAL_RELATIVE_PATH = ".jimi/harness/refine-log.jsonl";
 
     private final ObjectMapper objectMapper;
 
-    /** 组件读写委托，由 P2 的 HarnessStore 提供；缺省时仅记录审计、不支持回滚落地 */
+    /**
+     * 组件读写委托，由 P2 的 HarnessStore 提供；缺省时仅记录审计、不支持回滚落地
+     */
     private HarnessTarget target;
 
     /**

@@ -7,9 +7,9 @@ import lombok.NoArgsConstructor;
 
 /**
  * 组合命令中的单个步骤规范
- *
+ * <p>
  * 用于 composite 类型执行配置中的步骤定义。
- *
+ * <p>
  * 示例:
  * <pre>
  * steps:

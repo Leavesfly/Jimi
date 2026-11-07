@@ -15,17 +15,17 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatCompletionResult {
-    
+
     /**
      * 生成的消息
      */
     private Message message;
-    
+
     /**
      * Token使用统计
      */
     private Usage usage;
-    
+
     /**
      * Token使用统计
      */
@@ -38,12 +38,12 @@ public class ChatCompletionResult {
          * 提示词Token数
          */
         private int promptTokens;
-        
+
         /**
          * 完成Token数
          */
         private int completionTokens;
-        
+
         /**
          * 总Token数
          */

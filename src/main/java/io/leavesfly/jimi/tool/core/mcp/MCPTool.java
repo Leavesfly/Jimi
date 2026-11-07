@@ -19,7 +19,7 @@ import java.util.concurrent.TimeoutException;
 /**
  * MCP 工具包装器 - 轻量级本地实现
  * 不依赖io.modelcontextprotocol.sdk，直接使用本地客户端
- * 
+ * <p>
  * 将外部MCP服务提供的工具包装成Jimi的AbstractTool，使其能被统一调用。
  * 通过覆写 getCustomParametersSchema() 将 MCP 服务端返回的 inputSchema
  * 直接透传给大模型，确保每个工具的所有参数都能被正确暴露。
@@ -28,19 +28,27 @@ import java.util.concurrent.TimeoutException;
 public class MCPTool extends AbstractTool<Map<String, Object>> {
     private static final ObjectMapper SCHEMA_MAPPER = new ObjectMapper();
 
-    /** MCP客户端，用于与外部服务通信 */
+    /**
+     * MCP客户端，用于与外部服务通信
+     */
     private final JsonRpcClient mcpClient;
-    /** 工具名称 */
+    /**
+     * 工具名称
+     */
     private final String mcpToolName;
-    /** 执行超时时间（秒） */
+    /**
+     * 执行超时时间（秒）
+     */
     private final int timeoutSeconds;
-    /** MCP 服务端返回的参数 JSON Schema，直接透传给大模型 */
+    /**
+     * MCP 服务端返回的参数 JSON Schema，直接透传给大模型
+     */
     private final JsonNode inputSchemaNode;
 
     /**
      * 构造MCP工具（默认超时20秒）
-     * 
-     * @param mcpTool MCP工具定义
+     *
+     * @param mcpTool   MCP工具定义
      * @param mcpClient MCP客户端
      */
     public MCPTool(MCPSchema.Tool mcpTool, JsonRpcClient mcpClient) {
@@ -49,16 +57,16 @@ public class MCPTool extends AbstractTool<Map<String, Object>> {
 
     /**
      * 构造MCP工具（自定义超时）
-     * 
-     * @param mcpTool MCP工具定义
-     * @param mcpClient MCP客户端
+     *
+     * @param mcpTool        MCP工具定义
+     * @param mcpClient      MCP客户端
      * @param timeoutSeconds 超时时间（秒）
      */
     public MCPTool(MCPSchema.Tool mcpTool, JsonRpcClient mcpClient, int timeoutSeconds) {
         super(
-            mcpTool.getName(),
-            mcpTool.getDescription() != null ? mcpTool.getDescription() : "",
-            createParamsClass()
+                mcpTool.getName(),
+                mcpTool.getDescription() != null ? mcpTool.getDescription() : "",
+                createParamsClass()
         );
         this.mcpClient = mcpClient;
         this.mcpToolName = mcpTool.getName();
@@ -95,10 +103,17 @@ public class MCPTool extends AbstractTool<Map<String, Object>> {
         return inputSchemaNode;
     }
 
+    @Override
+    public io.leavesfly.jimi.core.permission.ToolRisk getRisk() {
+        // MCP 工具指向外部服务，副作用完全不可知（可能写库、发消息、改远端状态），
+        // 因此默认需要审批；可用 permission.allow 按具体工具名单独放行。
+        return io.leavesfly.jimi.core.permission.ToolRisk.EXTERNAL;
+    }
+
     /**
      * 执行MCP工具
      * 调用外部MCP服务的工具，并转换结果
-     * 
+     *
      * @param params 工具参数
      * @return 异步的ToolResult
      */
@@ -108,16 +123,16 @@ public class MCPTool extends AbstractTool<Map<String, Object>> {
                     try {
                         // 调用MCP服务的工具
                         MCPSchema.CallToolResult result = mcpClient.callTool(
-                            mcpToolName,
-                            params != null ? params : new HashMap<>()
+                                mcpToolName,
+                                params != null ? params : new HashMap<>()
                         );
                         // 转换为Jimi的ToolResult格式
                         return MCPResultConverter.convert(result);
                     } catch (Exception e) {
                         log.error("Failed to execute MCP tool {}: {}", mcpToolName, e.getMessage());
                         return ToolResult.error(
-                            "Failed to execute MCP tool: " + e.getMessage(),
-                            "MCP tool execution failed"
+                                "Failed to execute MCP tool: " + e.getMessage(),
+                                "MCP tool execution failed"
                         );
                     }
                 })
@@ -128,8 +143,8 @@ public class MCPTool extends AbstractTool<Map<String, Object>> {
                 .onErrorResume(TimeoutException.class, e -> {
                     log.error("MCP tool {} timed out after {}s", mcpToolName, timeoutSeconds);
                     return Mono.just(ToolResult.error(
-                        "MCP tool timed out after " + timeoutSeconds + "s",
-                        "MCP tool execution timeout"
+                            "MCP tool timed out after " + timeoutSeconds + "s",
+                            "MCP tool execution timeout"
                     ));
                 });
     }

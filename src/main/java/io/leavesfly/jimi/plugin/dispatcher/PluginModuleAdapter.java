@@ -71,8 +71,8 @@ public interface PluginModuleAdapter {
      * <p>根据 {@link ModuleLoadResult#getLoadedItems()} 记录的扩展项名，逐个从原生 Registry
      * 注销。实现应当幂等——即便同一项已被卸载也不报错。
      *
-     * @param spec              插件规范
-     * @param previousResult    {@link #load} 返回的结果（用于反查已加载项）
+     * @param spec           插件规范
+     * @param previousResult {@link #load} 返回的结果（用于反查已加载项）
      */
     void unload(PluginSpec spec, ModuleLoadResult previousResult);
 }

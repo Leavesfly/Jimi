@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class StepInterrupted implements WireMessage {
-    
+
     @Override
     public String getMessageType() {
         return "StepInterrupted";

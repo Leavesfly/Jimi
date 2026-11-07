@@ -12,12 +12,12 @@ import java.util.Map;
 
 /**
  * Hook 执行配置
- *
+ * <p>
  * 定义 Hook 的执行方式，支持三种类型：
  * - script: 执行 Shell 脚本（内联或外部文件）
  * - agent: 委托给 Agent 执行
  * - composite: 组合多个执行步骤
- *
+ * <p>
  * 对齐 Claude Code 标准，支持：
  * - command 类型（对应 script）
  * - prompt 类型（对应 agent）

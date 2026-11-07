@@ -15,6 +15,9 @@
 
     <properties>
         <java.version>17</java.version>
+        <javafx.version>21.0.12</javafx.version>
+        <javafx.platform>linux</javafx.platform>
+        <jimi.test.jvmArgs></jimi.test.jvmArgs>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -74,6 +77,18 @@
         <dependency>
             <groupId>io.projectreactor.netty</groupId>
             <artifactId>reactor-netty-http</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>0.24.0</version>
         </dependency>
 
         <!-- Picocli for command-line parsing -->
@@ -151,12 +166,7 @@
             <version>${caffeine.version}</version>
         </dependency>
         
-        <!-- Netty DNS resolver for macOS -->
-        <dependency>
-            <groupId>io.netty</groupId>
-            <artifactId>netty-resolver-dns-native-macos</artifactId>
-            <classifier>osx-aarch_64</classifier>
-        </dependency>
+        <!-- 使用标准 DNS 解析器，避免在跨平台发行包中硬编码 macOS 原生库。 -->
 
         <!-- Lombok -->
         <dependency>
@@ -214,6 +224,50 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>javafx-mac-arm</id>
+            <activation><os><family>mac</family><arch>aarch64</arch></os></activation>
+            <properties><javafx.platform>mac-aarch64</javafx.platform></properties>
+        </profile>
+        <profile>
+            <id>javafx-mac-x64</id>
+            <activation><os><family>mac</family><arch>x86_64</arch></os></activation>
+            <properties><javafx.platform>mac</javafx.platform></properties>
+        </profile>
+        <profile>
+            <id>javafx-windows</id>
+            <activation><os><family>windows</family></os></activation>
+            <properties><javafx.platform>win</javafx.platform></properties>
+        </profile>
+        <profile>
+            <id>desktop-dist</id>
+            <build><plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>3.6.1</version>
+                    <executions>
+                        <execution>
+                            <id>desktop-libraries</id><phase>package</phase><goals><goal>copy-dependencies</goal></goals>
+                            <configuration>
+                                <includeScope>runtime</includeScope><excludeGroupIds>org.openjfx</excludeGroupIds>
+                                <outputDirectory>${project.build.directory}/desktop/lib</outputDirectory>
+                            </configuration>
+                        </execution>
+                        <execution>
+                            <id>desktop-javafx</id><phase>package</phase><goals><goal>copy-dependencies</goal></goals>
+                            <configuration>
+                                <includeGroupIds>org.openjfx</includeGroupIds><includeClassifiers>${javafx.platform}</includeClassifiers>
+                                <outputDirectory>${project.build.directory}/desktop/modules</outputDirectory>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins></build>
+        </profile>
+    </profiles>
+
     <build>
         <finalName>jimi-${project.version}</finalName>
         <plugins>
@@ -224,6 +278,7 @@
                 <version>${spring-boot.version}</version>
                 <configuration>
                     <mainClass>io.leavesfly.jimi.JimiApplication</mainClass>
+                    <excludeGroupIds>org.openjfx</excludeGroupIds>
                     <executable>true</executable>
                     <layout>JAR</layout>
                     <!-- 使用 classifier 保留原始 JAR 供其他模块依赖 -->
@@ -266,6 +321,7 @@
                 <version>3.2.5</version>
                 <configuration>
                     <argLine>
+                        ${jimi.test.jvmArgs}
                         --add-opens=java.base/java.lang=ALL-UNNAMED
                         --add-opens=java.base/java.lang.reflect=ALL-UNNAMED
                         --add-opens=java.base/java.lang.invoke=ALL-UNNAMED

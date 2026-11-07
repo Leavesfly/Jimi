@@ -14,18 +14,18 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class TextPart extends ContentPart {
-    
+
     /**
      * 文本内容
      */
     @JsonProperty("text")
     private String text;
-    
+
     @Override
     public String getType() {
         return "text";
     }
-    
+
     /**
      * 便捷构造方法
      */

@@ -1,6 +1,5 @@
 package io.leavesfly.jimi.common;
 
-import io.leavesfly.jimi.core.approval.Approval;
 import io.leavesfly.jimi.tool.ToolResult;
 import io.leavesfly.jimi.tool.core.BashTool;
 import lombok.extern.slf4j.Slf4j;
@@ -8,9 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -55,11 +56,11 @@ public class ScriptRunner {
      * @param environment 额外的环境变量（可为 null）
      */
     public Mono<Void> runInlineScript(String script, Path workDir, int timeout, Map<String, String> environment) {
-        return Mono.fromRunnable(() -> {
+        return Mono.<Void>fromRunnable(() -> {
+            int effectiveTimeout = timeout > 0 ? timeout : DEFAULT_TIMEOUT;
+            Process process = null;
             try {
-                int effectiveTimeout = timeout > 0 ? timeout : DEFAULT_TIMEOUT;
-
-                ProcessBuilder processBuilder = new ProcessBuilder("/bin/bash", "-c", script);
+                ProcessBuilder processBuilder = new ProcessBuilder(PlatformCommands.bash(), "-c", script);
                 if (workDir != null) {
                     processBuilder.directory(workDir.toFile());
                 }
@@ -69,22 +70,19 @@ public class ScriptRunner {
                     processBuilder.environment().putAll(environment);
                 }
 
-                Process process = processBuilder.start();
+                process = processBuilder.start();
 
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        log.info("[Script] {}", line);
-                    }
-                }
+                // 输出必须由独立线程消费：在当前线程同步读到 EOF 时，
+                // 脚本挂起（不退出且不关闭 stdout）会让 readLine 永久阻塞，
+                // 下面的 waitFor 超时永远等不到执行机会
+                Thread outputPump = startOutputPump(process);
 
-                boolean completed = process.waitFor(effectiveTimeout, TimeUnit.SECONDS);
-                if (!completed) {
-                    process.destroyForcibly();
+                if (!process.waitFor(effectiveTimeout, TimeUnit.SECONDS)) {
                     log.error("Script execution timed out after {}s", effectiveTimeout);
                     return;
                 }
+                // 进程已退出，给读取线程收尾时间
+                outputPump.join(1000);
 
                 int exitCode = process.exitValue();
                 if (exitCode != 0) {
@@ -92,10 +90,38 @@ public class ScriptRunner {
                 } else {
                     log.debug("Script executed successfully");
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.error("Interrupted while waiting for inline script");
             } catch (Exception e) {
                 log.error("Failed to execute inline script", e);
+            } finally {
+                // 超时、异常、中断路径都要回收子进程，避免残留
+                if (process != null && process.isAlive()) {
+                    io.leavesfly.jimi.core.session.SessionResources.terminate(process);
+                }
             }
-        });
+        }).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    /**
+     * 启动守护线程消费子进程输出（已合并 stderr）
+     */
+    private Thread startOutputPump(Process process) {
+        Thread pump = new Thread(() -> {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    log.info("[Script] {}", line);
+                }
+            } catch (Exception e) {
+                log.debug("Script output reading stopped: {}", e.getMessage());
+            }
+        }, "script-output-pump");
+        pump.setDaemon(true);
+        pump.start();
+        return pump;
     }
 
     /**
@@ -116,8 +142,10 @@ public class ScriptRunner {
             String command = buildCommand(effectiveType, scriptPath, environment);
             int effectiveTimeout = timeout > 0 ? timeout : DEFAULT_TIMEOUT;
 
+            // 直接复用 BashTool 的进程执行与超时控制能力。
+            // 这里不经过 ToolDispatcher，因此也不经过权限闸门：调用入口
+            // （SkillsTool / Hook）已在各自的层面完成授权，脚本本身是被授权动作的一部分。
             BashTool bashTool = applicationContext.getBean(BashTool.class);
-            bashTool.setApproval(new Approval(true));
 
             BashTool.Params params = BashTool.Params.builder()
                     .command(command)
@@ -145,9 +173,13 @@ public class ScriptRunner {
         if (text == null) {
             return null;
         }
+        if (variables == null || variables.isEmpty()) {
+            return text;
+        }
         String result = text;
         for (Map.Entry<String, String> entry : variables.entrySet()) {
-            result = result.replace("${" + entry.getKey() + "}", entry.getValue());
+            String value = entry.getValue() != null ? entry.getValue() : "";
+            result = result.replace("${" + entry.getKey() + "}", value);
         }
         return result;
     }
@@ -166,8 +198,9 @@ public class ScriptRunner {
     }
 
     private String buildCommand(String scriptType, Path scriptPath, Map<String, String> environment) {
-        String executor = SCRIPT_EXECUTORS.getOrDefault(scriptType, "/bin/bash");
-        String absolutePath = scriptPath.toAbsolutePath().toString();
+        String executor = escapeShellValue("bash".equals(scriptType) ? PlatformCommands.bash()
+                : SCRIPT_EXECUTORS.getOrDefault(scriptType, PlatformCommands.bash()));
+        String absolutePath = escapeShellValue(scriptPath.toAbsolutePath().toString());
 
         if (environment != null && !environment.isEmpty()) {
             StringBuilder command = new StringBuilder();
@@ -184,10 +217,16 @@ public class ScriptRunner {
         return executor + " " + absolutePath;
     }
 
+    /**
+     * 以单引号包裹拼进 shell 命令的值
+     * <p>
+     * 双引号内 {@code $(...)}、反引号、{@code $VAR} 仍会被 shell 解释，
+     * 因此含这些字符的环境变量值或路径会被当作命令执行；单引号内一切都是字面量。
+     */
     private String escapeShellValue(String value) {
-        if (value.contains(" ") || value.contains("\"") || value.contains("'")) {
-            return "\"" + value.replace("\"", "\\\"") + "\"";
+        if (value == null) {
+            return "''";
         }
-        return value;
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 }

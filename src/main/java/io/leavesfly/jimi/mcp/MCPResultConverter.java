@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * MCP 结果转换器 - 轻量级本地实现
- *
+ * <p>
  * 主要功能：
  * 1. 将MCP工具调用结果转换为Jimi的ToolResult格式
  * 2. 处理多种内容类型：文本、图片、嵌入资源
@@ -21,7 +21,7 @@ import java.util.List;
 public class MCPResultConverter {
     /**
      * 转换MCP调用结果为ToolResult
-     * 
+     *
      * @param mcpResult MCP工具调用结果
      * @return Jimi的ToolResult对象
      */
@@ -29,17 +29,17 @@ public class MCPResultConverter {
         if (mcpResult == null) {
             return ToolResult.error("MCP result is null", "Empty result");
         }
-        
+
         // 检查是否为错误结果
         if (Boolean.TRUE.equals(mcpResult.getIsError())) {
             return ToolResult.error("MCP tool returned error", "Tool execution error");
         }
-        
+
         List<MCPSchema.Content> contents = mcpResult.getContent();
         if (contents == null || contents.isEmpty()) {
             return ToolResult.ok("", "");
         }
-        
+
         // 转换每个内容项
         List<ContentPart> contentParts = new ArrayList<>();
         for (MCPSchema.Content content : contents) {
@@ -48,12 +48,12 @@ public class MCPResultConverter {
                 contentParts.add(part);
             }
         }
-        
+
         // 单文本内容简化处理：直接返回文本
         if (contentParts.size() == 1 && contentParts.get(0) instanceof TextPart textPart) {
             return ToolResult.ok(textPart.getText(), "");
         }
-        
+
         // 多内容合并处理：拼接所有文本和图片URL
         StringBuilder sb = new StringBuilder();
         for (ContentPart p : contentParts) {
@@ -68,14 +68,14 @@ public class MCPResultConverter {
                 sb.append(p.toString());
             }
         }
-        
+
         return ToolResult.ok(sb.toString(), "");
     }
 
     /**
      * 转换单个内容项
      * 根据实际类型转换为对应的ContentPart子类
-     * 
+     *
      * @param content MCP内容对象
      * @return Jimi的ContentPart对象
      */
@@ -94,7 +94,7 @@ public class MCPResultConverter {
     /**
      * 转换图片内容
      * 将Base64编码的图片数据转换为Data URL格式
-     * 
+     *
      * @param imageContent 图片内容对象
      * @return 图片ContentPart
      */
@@ -116,7 +116,7 @@ public class MCPResultConverter {
     /**
      * 转换嵌入资源
      * 处理嵌入在响应中的外部资源，目前仅支持图片类型
-     * 
+     *
      * @param embeddedResource 嵌入资源对象
      * @return ContentPart对象，仅处理图片资源
      */
@@ -125,7 +125,7 @@ public class MCPResultConverter {
         if (resource == null) {
             return null;
         }
-        
+
         String mimeType = resource.getMimeType();
         // 仅处理图片类型的资源
         if (mimeType != null && mimeType.startsWith("image/")) {
@@ -135,7 +135,7 @@ public class MCPResultConverter {
                 return ImagePart.of(dataUrl);
             }
         }
-        
+
         return null;  // 非图片资源暂不支持
     }
 }

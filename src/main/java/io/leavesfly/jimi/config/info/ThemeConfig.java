@@ -15,105 +15,105 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ThemeConfig {
-    
+
     /**
      * 主题名称
      */
     @JsonProperty("name")
     @Builder.Default
     private String name = "default";
-    
+
     /**
      * 主提示符颜色（就绪状态）
      */
     @JsonProperty("prompt_color")
     @Builder.Default
     private String promptColor = "green";
-    
+
     /**
      * 思考状态颜色
      */
     @JsonProperty("thinking_color")
     @Builder.Default
     private String thinkingColor = "yellow";
-    
+
     /**
      * 错误状态颜色
      */
     @JsonProperty("error_color")
     @Builder.Default
     private String errorColor = "red";
-    
+
     /**
      * 成功消息颜色
      */
     @JsonProperty("success_color")
     @Builder.Default
     private String successColor = "green";
-    
+
     /**
      * 状态消息颜色
      */
     @JsonProperty("status_color")
     @Builder.Default
     private String statusColor = "yellow";
-    
+
     /**
      * 信息消息颜色
      */
     @JsonProperty("info_color")
     @Builder.Default
     private String infoColor = "blue";
-    
+
     /**
      * 助手输出颜色
      */
     @JsonProperty("assistant_color")
     @Builder.Default
     private String assistantColor = "yellow";
-    
+
     /**
      * 推理内容颜色
      */
     @JsonProperty("reasoning_color")
     @Builder.Default
     private String reasoningColor = "white";
-    
+
     /**
      * Token统计颜色
      */
     @JsonProperty("token_color")
     @Builder.Default
     private String tokenColor = "cyan";
-    
+
     /**
      * 快捷提示颜色
      */
     @JsonProperty("hint_color")
     @Builder.Default
     private String hintColor = "blue";
-    
+
     /**
      * Banner颜色
      */
     @JsonProperty("banner_color")
     @Builder.Default
     private String bannerColor = "cyan";
-    
+
     /**
      * 是否使用粗体提示符
      */
     @JsonProperty("bold_prompt")
     @Builder.Default
     private boolean boldPrompt = true;
-    
+
     /**
      * 是否使用斜体推理
      */
     @JsonProperty("italic_reasoning")
     @Builder.Default
     private boolean italicReasoning = true;
-    
+
     /**
      * 预设主题：默认
      */
@@ -135,7 +135,7 @@ public class ThemeConfig {
                 .italicReasoning(true)
                 .build();
     }
-    
+
     /**
      * 预设主题：暗色
      */
@@ -157,7 +157,7 @@ public class ThemeConfig {
                 .italicReasoning(true)
                 .build();
     }
-    
+
     /**
      * 预设主题：亮色
      */
@@ -179,7 +179,7 @@ public class ThemeConfig {
                 .italicReasoning(false)
                 .build();
     }
-    
+
     /**
      * 预设主题：极简
      */
@@ -201,7 +201,7 @@ public class ThemeConfig {
                 .italicReasoning(true)
                 .build();
     }
-    
+
     /**
      * 预设主题：终端绿
      */
@@ -223,7 +223,7 @@ public class ThemeConfig {
                 .italicReasoning(false)
                 .build();
     }
-    
+
     /**
      * 根据主题名称获取预设主题
      */
@@ -231,7 +231,7 @@ public class ThemeConfig {
         if (themeName == null) {
             return defaultTheme();
         }
-        
+
         return switch (themeName.toLowerCase()) {
             case "dark" -> darkTheme();
             case "light" -> lightTheme();
@@ -240,17 +240,17 @@ public class ThemeConfig {
             default -> defaultTheme();
         };
     }
-    
+
     /**
      * 验证颜色值
      */
     public void validate() {
         String[] validColors = {
-            "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-            "bright_black", "bright_red", "bright_green", "bright_yellow",
-            "bright_blue", "bright_magenta", "bright_cyan", "bright_white"
+                "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+                "bright_black", "bright_red", "bright_green", "bright_yellow",
+                "bright_blue", "bright_magenta", "bright_cyan", "bright_white"
         };
-        
+
         validateColor(promptColor, "prompt_color", validColors);
         validateColor(thinkingColor, "thinking_color", validColors);
         validateColor(errorColor, "error_color", validColors);
@@ -263,23 +263,23 @@ public class ThemeConfig {
         validateColor(hintColor, "hint_color", validColors);
         validateColor(bannerColor, "banner_color", validColors);
     }
-    
+
     private void validateColor(String color, String fieldName, String[] validColors) {
         if (color == null || color.isEmpty()) {
             throw new IllegalStateException(
-                String.format("%s cannot be null or empty", fieldName)
+                    String.format("%s cannot be null or empty", fieldName)
             );
         }
-        
+
         for (String validColor : validColors) {
             if (validColor.equals(color)) {
                 return;
             }
         }
-        
+
         throw new IllegalStateException(
-            String.format("Invalid color '%s' for %s. Must be one of: %s", 
-                color, fieldName, String.join(", ", validColors))
+                String.format("Invalid color '%s' for %s. Must be one of: %s",
+                        color, fieldName, String.join(", ", validColors))
         );
     }
 }

@@ -1,16 +1,19 @@
 package io.leavesfly.jimi.command.handlers;
 
-import io.leavesfly.jimi.core.agent.AgentRegistry;
-import io.leavesfly.jimi.core.agent.AgentSpec;
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
+import io.leavesfly.jimi.command.CommandOutput;
+import io.leavesfly.jimi.core.agent.AgentRegistry;
+import io.leavesfly.jimi.core.agent.AgentSpec;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 /**
  * /agents 命令处理器
@@ -81,7 +84,7 @@ public class AgentsCommandHandler implements CommandHandler {
      * 列出所有可用的 Agent
      */
     private void listAllAgents(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         // 获取所有 Agent 规范
         Map<Path, AgentSpec> specCache = agentRegistry.getAllAgentSpecs();
@@ -139,7 +142,7 @@ public class AgentsCommandHandler implements CommandHandler {
      * 查看指定 Agent 的详细信息
      */
     private void showAgentDetails(CommandContext context, String agentName) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         // 查找 Agent
         Map<Path, AgentSpec> specCache = agentRegistry.getAllAgentSpecs();
@@ -228,7 +231,7 @@ public class AgentsCommandHandler implements CommandHandler {
      * 当前版本暂不支持运行时切换代理，仅验证代理是否存在并提示用户重启。
      */
     private void runAgent(CommandContext context, String agentName) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         // 检查当前是否已经是该 Agent
         if (agentName.equals(context.getEngineClient().getAgentName())) {
@@ -277,7 +280,7 @@ public class AgentsCommandHandler implements CommandHandler {
      * 显示使用帮助
      */
     private void showUsageHelp(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         out.println();
         out.printInfo("用法:");

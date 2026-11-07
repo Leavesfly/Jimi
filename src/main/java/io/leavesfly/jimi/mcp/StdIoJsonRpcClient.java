@@ -2,11 +2,7 @@ package io.leavesfly.jimi.mcp;
 
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +25,9 @@ public class StdIoJsonRpcClient extends AbstractJsonRpcClient {
     private final BufferedReader reader;
     private final AtomicInteger requestIdCounter = new AtomicInteger(1);
     private final Map<Object, CompletableFuture<JsonRpcMessage.Response>> pendingRequests = new ConcurrentHashMap<>();
-    /** 写锁：仅保护 writer 写入，避免多线程写入交错；等待响应不持锁 */
+    /**
+     * 写锁：仅保护 writer 写入，避免多线程写入交错；等待响应不持锁
+     */
     private final Object writeLock = new Object();
     private final Thread readerThread;
     private volatile boolean closed = false;
@@ -45,9 +43,15 @@ public class StdIoJsonRpcClient extends AbstractJsonRpcClient {
      * @throws IOException 进程启动失败时抛出
      */
     public StdIoJsonRpcClient(String command, List<String> args, Map<String, String> env) throws IOException {
+        this(command, args, env, null);
+    }
+
+    public StdIoJsonRpcClient(String command, List<String> args, Map<String, String> env,
+                              java.nio.file.Path workDir) throws IOException {
         super();
 
         ProcessBuilder pb = new ProcessBuilder();
+        if (workDir != null) pb.directory(workDir.toFile());
         List<String> fullCommand = new ArrayList<>();
         fullCommand.add(command);
         if (args != null) {
@@ -197,6 +201,13 @@ public class StdIoJsonRpcClient extends AbstractJsonRpcClient {
                 future.completeExceptionally(new RuntimeException("Client closed")));
         pendingRequests.clear();
 
+        // 先叫醒读取线程并等它退出，再关流；否则它可能正在
+        // readLine 中访问已关闭的 reader，报一堆无意义的流异常
+        if (readerThread != null) {
+            readerThread.interrupt();
+            readerThread.join(1000);
+        }
+
         if (writer != null) {
             writer.close();
         }
@@ -209,9 +220,6 @@ public class StdIoJsonRpcClient extends AbstractJsonRpcClient {
             if (!process.waitFor(5, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
             }
-        }
-        if (readerThread != null) {
-            readerThread.interrupt();
         }
     }
 }

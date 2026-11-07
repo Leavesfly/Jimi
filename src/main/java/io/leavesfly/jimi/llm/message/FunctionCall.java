@@ -14,13 +14,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class FunctionCall {
-    
+
     /**
      * 工具名称
      */
     @JsonProperty("name")
     private String name;
-    
+
     /**
      * JSON 格式的参数
      */

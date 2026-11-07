@@ -3,27 +3,20 @@ package io.leavesfly.jimi.tool.core;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.leavesfly.jimi.core.SubEngineFactory;
+import io.leavesfly.jimi.core.agent.Agent;
 import io.leavesfly.jimi.core.agent.AgentRegistry;
 import io.leavesfly.jimi.core.agent.AgentSpec;
 import io.leavesfly.jimi.core.agent.SubagentSpec;
-import io.leavesfly.jimi.core.compaction.SimpleCompaction;
-import io.leavesfly.jimi.core.engine.context.ContextManager;
+import io.leavesfly.jimi.core.engine.Engine;
 import io.leavesfly.jimi.core.engine.JimiRuntime;
-
-import io.leavesfly.jimi.core.session.Session;
-import io.leavesfly.jimi.core.engine.AgentExecutor;
-import io.leavesfly.jimi.core.JimiEngine;
-import io.leavesfly.jimi.core.agent.Agent;
 import io.leavesfly.jimi.core.engine.context.Context;
+import io.leavesfly.jimi.core.session.Session;
 import io.leavesfly.jimi.llm.message.Message;
 import io.leavesfly.jimi.llm.message.MessageRole;
 import io.leavesfly.jimi.tool.AbstractTool;
 import io.leavesfly.jimi.tool.ToolResult;
-import io.leavesfly.jimi.tool.ToolRegistry;
-import io.leavesfly.jimi.tool.ToolRegistryFactory;
-
 import io.leavesfly.jimi.wire.Wire;
-import io.leavesfly.jimi.wire.WireImpl;
 import io.leavesfly.jimi.wire.message.SubagentCompleted;
 import io.leavesfly.jimi.wire.message.SubagentStarting;
 import lombok.AllArgsConstructor;
@@ -62,7 +55,7 @@ import java.util.UUID;
  * - 搜索特定技术信息（只返回相关结果）
  * - 分析大型代码库（多个子 Agent 并行探索）
  * - 独立模块的开发/重构/测试
- *
+ * <p>
  * 执行模式：
  * - {@code sync}（默认）：阻塞等待子 Agent 完成并直接返回结果
  * - {@code async}：立即返回句柄，执行在后台继续，用 {@code SubagentResult} 工具查询
@@ -81,7 +74,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
      */
     private String continuePrompt = """
             你之前的回答过于简短。请提供更全面的总结，包括：
-                        
+            
             1. 具体的技术细节和实现方式
             2. 相关的完整代码示例
             3. 详细的发现和分析结果
@@ -99,15 +92,15 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
     private String taskDescription;
 
 
-    @Autowired
     private Wire wire;
 
     private final ObjectMapper objectMapper;
     private final AgentRegistry agentRegistry;
-    private final ToolRegistryFactory toolRegistryFactory;
 
-    // AgentExecutor 依赖组件
-    private final ContextManager contextManager;
+    /**
+     * 子 Engine 的统一装配入口
+     */
+    private final SubEngineFactory subEngineFactory;
 
     /**
      * 异步运行态注册表（单例，与 {@code SubagentResult} 工具共享）
@@ -171,15 +164,13 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
     }
 
     @Autowired
-    public SubAgentTool(ObjectMapper objectMapper, AgentRegistry agentRegistry, ToolRegistryFactory toolRegistryFactory,
-                        ContextManager contextManager, SubagentRunRegistry runRegistry) {
+    public SubAgentTool(ObjectMapper objectMapper, AgentRegistry agentRegistry,
+                        SubEngineFactory subEngineFactory, SubagentRunRegistry runRegistry) {
         super("SubAgentTool", "SubAgentTool tool (description will be set when initialized)", Params.class);
 
         this.objectMapper = objectMapper;
         this.agentRegistry = agentRegistry;
-        this.toolRegistryFactory = toolRegistryFactory;
-
-        this.contextManager = contextManager;
+        this.subEngineFactory = subEngineFactory;
         this.runRegistry = runRegistry;
         this.subagents = new HashMap<>();
         this.subagentAgentSpecs = new HashMap<>();
@@ -210,6 +201,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
     public void setRuntimeParams(AgentSpec agentSpec, JimiRuntime jimiRuntime) {
         this.agentSpec = agentSpec;
         this.jimiRuntime = jimiRuntime;
+        this.wire = jimiRuntime.getWire();
         this.session = jimiRuntime.getSession();
         this.subagentSpecs = agentSpec.getSubagents();
 
@@ -280,6 +272,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
             log.debug("Loading subagent: {}", name);
 
             // 同时加载 AgentSpec 和 Agent
+            AgentRegistry agentRegistry = jimiRuntime.getWorkspace() == null ? this.agentRegistry : jimiRuntime.getWorkspace().agents();
             Mono<AgentSpec> specMono = agentRegistry.loadAgentSpec(spec.getPath());
             Mono<Agent> agentMono = agentRegistry.loadSubagent(spec, jimiRuntime);
 
@@ -372,13 +365,12 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
                 Context subContext = new Context(subHistoryFile, objectMapper);
                 Mono<Void> prepare = resumed ? subContext.restore().then() : Mono.empty();
 
-                // 4. 子工具注册表（使用子 Agent 自己的 AgentSpec）
-                ToolRegistry subToolRegistry = createSubToolRegistry(subAgentSpec);
+                // 4. 子 Engine（工具集由子 Agent 自己的 AgentSpec 裁剪）
+                Engine subEngine = createSubEngine(agent, subAgentSpec, subContext);
 
-                // 5. 子 JimiEngine
-                JimiEngine subEngine = createSubEngine(agent, subContext, subToolRegistry);
-
-                // 6. 执行体（尚未订阅）
+                // 5. 执行体（尚未订阅）
+                //    doFinally 释放子 Engine 建立的 Wire 订阅，避免累积泄漏；
+                //    异步模式下同样生效，因为释放挂在执行体本身而非外层。
                 Mono<ToolResult> execution = prepare
                         .then(subEngine.run(prompt))
                         .then(Mono.defer(() -> extractFinalResponse(subContext, subEngine, prompt)))
@@ -387,9 +379,10 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
                             if (wire != null) {
                                 wire.send(new SubagentCompleted(result.getOutput()));
                             }
-                        });
+                        })
+                        .doFinally(signal -> subEngine.close());
 
-                // 7. 异步模式：立即返回句柄，执行体转入后台
+                // 6. 异步模式：立即返回句柄，执行体转入后台
                 if (isAsyncMode(params)) {
                     return startAsync(agent.getName(), params, handle, execution);
                 }
@@ -418,7 +411,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
      *
      * @param subagentName 子 Agent 名称
      * @param params       工具参数
-     * @param handle        句柄
+     * @param handle       句柄
      * @param execution    尚未订阅的执行体
      */
     private Mono<ToolResult> startAsync(String subagentName, Params params, String handle,
@@ -429,7 +422,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
         }
 
         runRegistry.start(handle, subagentName, params.getDescription());
-        execution
+        reactor.core.Disposable task = execution
                 .subscribeOn(Schedulers.boundedElastic())
                 .doFinally(signalType -> runRegistry.release())
                 .subscribe(
@@ -446,6 +439,8 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
                             runRegistry.fail(handle, error.getMessage());
                             log.error("Async subagent failed: handle={}", handle, error);
                         });
+
+        jimiRuntime.getResources().track(task);
 
         String output = String.format(
                 "子 Agent 已异步启动。handle=%s、subagent=%s%n"
@@ -480,31 +475,13 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
     }
 
     /**
-     * 创建子工具注册表
-     * 使用子 Agent 自己的 AgentSpec，确保工具集与子 Agent 配置一致
-     *
-     * @param subAgentSpec 子 Agent 的 AgentSpec
+     * 创建子 Engine
+     * <p>
+     * 装配统一交由 {@link SubEngineFactory}，避免与 Teammate 路径各拼一份而出现
+     * hookRegistry 这类静默的装配差异。
      */
-    private ToolRegistry createSubToolRegistry(AgentSpec subAgentSpec) {
-        return toolRegistryFactory.create(
-                jimiRuntime.getBuiltinArgs(), jimiRuntime.getApproval(), subAgentSpec, jimiRuntime, null);
-    }
-
-    /**
-     * 创建子 JimiEngine
-     */
-    private JimiEngine createSubEngine(Agent agent, Context subContext, ToolRegistry subToolRegistry) {
-        AgentExecutor executor = AgentExecutor.builder()
-                .agent(agent)
-                .runtime(jimiRuntime)
-                .context(subContext)
-                .wire(wire)
-                .toolRegistry(subToolRegistry)
-                .compaction(new SimpleCompaction())
-                .contextManager(contextManager)
-                .isSubagent(true)
-                .build();
-        return JimiEngine.create(executor);
+    private Engine createSubEngine(Agent agent, AgentSpec subAgentSpec, Context subContext) {
+        return subEngineFactory.create(agent, subAgentSpec, subContext, jimiRuntime);
     }
 
     /**
@@ -517,7 +494,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
      * 只有当子 Agent 历史中完全没有 ASSISTANT 消息时才判定为执行失败。
      * 当子 Agent 通过工具调用完成了任务但没有文本总结时，直接返回成功。
      */
-    private Mono<ToolResult> extractFinalResponse(Context subContext, JimiEngine subSoul, String originalPrompt) {
+    private Mono<ToolResult> extractFinalResponse(Context subContext, Engine subSoul, String originalPrompt) {
         List<Message> history = subContext.getHistory();
 
         // 检查上下文是否有效
@@ -593,7 +570,7 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
      *
      * @param fallbackResponse 如果续问失败时使用的回退响应
      */
-    private Mono<ToolResult> requestContinuation(Context subContext, JimiEngine subSoul, String fallbackResponse) {
+    private Mono<ToolResult> requestContinuation(Context subContext, Engine subSoul, String fallbackResponse) {
         return subSoul.run(continuePrompt, true).then(Mono.defer(() -> {
             // 续问后，再次从后往前查找有文本内容的 ASSISTANT 消息
             String extendedResponse = findLastAssistantTextResponse(subContext.getHistory());
@@ -655,7 +632,8 @@ public class SubAgentTool extends AbstractTool<SubAgentTool.Params> {
      */
     private Path resolveHistoryFile(String handle) {
         String trimmed = handle.trim();
-        if (trimmed.contains("/") || trimmed.contains("\\") || trimmed.contains("..")) {
+        if (!trimmed.startsWith("subagent-" + session.getId() + "-")
+                || trimmed.contains("/") || trimmed.contains("\\") || trimmed.contains("..")) {
             log.warn("Rejected resume_handle containing path separators: {}", handle);
             return null;
         }

@@ -2,8 +2,8 @@ package io.leavesfly.jimi.command.custom;
 
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.core.hook.ExecutionSpec;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 可配置命令处理器
- *
+ * <p>
  * 将 CustomCommandSpec 适配为 CommandHandler 接口，
  * 支持 script、agent、composite、prompt 四种执行类型。
  */
@@ -63,7 +63,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) throws Exception {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (!checkPreconditions(context)) {
             return;
@@ -88,7 +88,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
      * 检查前置条件
      */
     private boolean checkPreconditions(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
         Path workDir = context.getEngineClient().getWorkDir();
 
         for (PreconditionSpec precondition : spec.getPreconditions()) {
@@ -137,13 +137,22 @@ public class ConfigurableCommandHandler implements CommandHandler {
      * 检查系统命令是否可用
      */
     private boolean isCommandAvailable(String command) {
+        Process process = null;
         try {
-            Process process = new ProcessBuilder("which", command)
+            process = new ProcessBuilder("which", command)
                     .redirectErrorStream(true)
                     .start();
             return process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         } catch (Exception e) {
             return false;
+        } finally {
+            // 超时或异常时子进程仍存活，不回收会随每次命令检测积累残留进程
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
         }
     }
 
@@ -184,7 +193,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
      * 将 prompt 模板中的 $ARGUMENTS 替换后发送给 AI
      */
     private void executePrompt(CommandContext context, Map<String, String> parameterValues) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
         String promptContent = spec.getPrompt();
 
         // 替换 $ARGUMENTS 占位符
@@ -212,7 +221,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
      */
     private void executeScript(ExecutionSpec execution, CommandContext context,
                                Map<String, String> parameterValues) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
         Path workDir = context.getEngineClient().getWorkDir();
 
         String scriptContent = execution.getScript();
@@ -285,7 +294,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
      */
     private void executeAgent(ExecutionSpec execution, CommandContext context,
                               Map<String, String> parameterValues) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
         Path workDir = context.getEngineClient().getWorkDir();
 
         String taskDescription = resolveVariables(execution.getTask(), workDir);
@@ -309,7 +318,7 @@ public class ConfigurableCommandHandler implements CommandHandler {
      */
     private void executeComposite(ExecutionSpec execution, CommandContext context,
                                   Map<String, String> parameterValues) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         List<ExecutionSpec.ExecutionStep> steps = execution.getSteps();
         out.printInfo("Executing composite command: " + spec.getName()

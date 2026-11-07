@@ -32,8 +32,8 @@ public final class VersionRange {
     /**
      * 判断给定的实际版本是否满足 range 表达式。
      *
-     * @param range          版本范围表达式，{@code null} 或空串视为无限制
-     * @param actualVersion  实际版本号（如 {@code "1.0.0"}）
+     * @param range         版本范围表达式，{@code null} 或空串视为无限制
+     * @param actualVersion 实际版本号（如 {@code "1.0.0"}）
      * @return 是否满足
      */
     public static boolean matches(String range, String actualVersion) {

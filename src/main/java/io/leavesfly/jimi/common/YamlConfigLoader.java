@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 
 /**
  * 通用 YAML 配置加载器
- *
+ * <p>
  * 统一了 CustomCommandLoader 中重复的三层加载逻辑：
  * 1. 类路径 (resources/{subDir}/) - 内置示例
  * 2. 用户主目录 (~/.jimi/{subDir}/)
@@ -120,23 +120,23 @@ public class YamlConfigLoader {
 
         try (Stream<Path> paths = Files.walk(directory, 1)) {
             paths.filter(Files::isRegularFile)
-                 .filter(p -> {
-                     String name = p.getFileName().toString();
-                     return name.endsWith(".yaml") || name.endsWith(".yml");
-                 })
-                 .forEach(file -> {
-                     try {
-                         T spec = parseYamlFile(file, type);
-                         if (spec != null) {
-                             results.add(spec);
-                             log.debug("Loaded {} config from {} ({})",
-                                     type.getSimpleName(), source, file.getFileName());
-                         }
-                     } catch (Exception e) {
-                         log.error("Failed to load config from {}: {}",
-                                 file, e.getMessage());
-                     }
-                 });
+                    .filter(p -> {
+                        String name = p.getFileName().toString();
+                        return name.endsWith(".yaml") || name.endsWith(".yml");
+                    })
+                    .forEach(file -> {
+                        try {
+                            T spec = parseYamlFile(file, type);
+                            if (spec != null) {
+                                results.add(spec);
+                                log.debug("Loaded {} config from {} ({})",
+                                        type.getSimpleName(), source, file.getFileName());
+                            }
+                        } catch (Exception e) {
+                            log.error("Failed to load config from {}: {}",
+                                    file, e.getMessage());
+                        }
+                    });
         } catch (IOException e) {
             log.error("Failed to scan {} directory: {}", source, directory, e);
         }

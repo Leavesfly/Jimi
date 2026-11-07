@@ -3,16 +3,12 @@ package io.leavesfly.jimi.command.handlers;
 import io.leavesfly.jimi.client.EngineClient;
 import io.leavesfly.jimi.command.CommandContext;
 import io.leavesfly.jimi.command.CommandHandler;
+import io.leavesfly.jimi.command.CommandOutput;
 import io.leavesfly.jimi.config.info.LoopEngineeringConfig;
 import io.leavesfly.jimi.config.info.RefineConfig;
 import io.leavesfly.jimi.harness.RefineEngine;
 import io.leavesfly.jimi.harness.TrajectoryReader;
-import io.leavesfly.jimi.loop.CommandVerifier;
-import io.leavesfly.jimi.loop.GoalVerification;
-import io.leavesfly.jimi.loop.GoalVerifier;
-import io.leavesfly.jimi.loop.LoopStateManager;
-import io.leavesfly.jimi.loop.WorktreeManager;
-import io.leavesfly.jimi.ui.shell.output.OutputFormatter;
+import io.leavesfly.jimi.loop.*;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,12 +18,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -107,6 +98,19 @@ public class GoalCommandHandler implements CommandHandler {
     private volatile String completionMessage;
     private volatile long baselineTokens;
 
+    public GoalCommandHandler forSession(io.leavesfly.jimi.core.session.Session session) {
+        GoalCommandHandler copy = new GoalCommandHandler();
+        copy.goalVerifier = goalVerifier;
+        copy.commandVerifier = commandVerifier;
+        copy.stateManager = stateManager.forSession(session.getHistoryFile().resolveSibling(session.getId() + ".progress.md"));
+        copy.worktreeManager = worktreeManager;
+        copy.config = config;
+        copy.refineConfig = refineConfig;
+        copy.refineEngine = refineEngine;
+        copy.trajectoryReader = trajectoryReader;
+        return copy;
+    }
+
     public GoalCommandHandler() {
         // 使用 daemon 线程，避免阻止 JVM 退出
         ThreadFactory daemonFactory = r -> {
@@ -144,7 +148,7 @@ public class GoalCommandHandler implements CommandHandler {
 
     @Override
     public void execute(CommandContext context) {
-        OutputFormatter out = context.getOutputFormatter();
+        CommandOutput out = context.getOutputFormatter();
 
         if (context.getArgCount() == 0) {
             showHelp(out);
@@ -166,7 +170,7 @@ public class GoalCommandHandler implements CommandHandler {
 
     // ==================== 子命令处理 ====================
 
-    private void handleStart(CommandContext context, OutputFormatter out) {
+    private void handleStart(CommandContext context, CommandOutput out) {
         GoalArgs goalArgs = parseGoalArgs(context);
         String goalCondition = goalArgs.condition();
         if (goalCondition.isBlank()) {
@@ -180,7 +184,7 @@ public class GoalCommandHandler implements CommandHandler {
     /**
      * 从状态文件恢复上次目标继续迭代（支持跨会话续跑）
      */
-    private void handleContinue(CommandContext context, OutputFormatter out) {
+    private void handleContinue(CommandContext context, CommandOutput out) {
         Path workDir = context.getEngineClient().getWorkDir();
         String sf = config.getDefaultStateFile();
 
@@ -202,7 +206,7 @@ public class GoalCommandHandler implements CommandHandler {
      * @param resumeIterations 已完成的迭代数（续跑时 > 0）
      * @param initState        是否重新初始化状态文件（续跑时为 false）
      */
-    private void startGoal(CommandContext context, OutputFormatter out, String goalCondition,
+    private void startGoal(CommandContext context, CommandOutput out, String goalCondition,
                            String verifyCommand, int resumeIterations, boolean initState) {
         if (!config.isEnabled()) {
             out.printError("Loop Engineering 功能已禁用（可在配置 loop_engineering.enabled 中开启）");
@@ -234,18 +238,7 @@ public class GoalCommandHandler implements CommandHandler {
         Path executionDir = workDir;
         Path worktreeDir = null;
         String targetBranch = null;
-        if (config.isWorktreeEnabled() && worktreeManager.isGitRepo(workDir)) {
-            try {
-                targetBranch = worktreeManager.getCurrentBranch(workDir);
-                worktreeDir = worktreeManager.createWorktree(
-                        "goal-" + UUID.randomUUID().toString().substring(0, 8), workDir);
-                executionDir = worktreeDir;
-            } catch (Exception e) {
-                out.printWarning("Worktree 创建失败，回退到主工作目录执行: " + e.getMessage());
-                worktreeDir = null;
-                executionDir = workDir;
-            }
-        }
+        // 执行目录已由会话创建时选定，Goal 不另建未绑定引擎的工作树。
         this.currentWorktreeDir = worktreeDir;
 
         // 初始化状态文件（续跑时保留已有状态）
@@ -276,7 +269,7 @@ public class GoalCommandHandler implements CommandHandler {
                 runGoalLoop(client, workDir, execDir, wtDir, branch, goalCondition, verifyCommand));
     }
 
-    private void handleStop(OutputFormatter out) {
+    private void handleStop(CommandOutput out) {
         if (!running.get()) {
             out.printWarning("当前没有运行中的目标");
             return;
@@ -298,7 +291,7 @@ public class GoalCommandHandler implements CommandHandler {
         out.println();
     }
 
-    private void handlePause(OutputFormatter out) {
+    private void handlePause(CommandOutput out) {
         if (!running.get()) {
             out.printWarning("当前没有运行中的目标");
             return;
@@ -307,7 +300,7 @@ public class GoalCommandHandler implements CommandHandler {
         out.printSuccess("Goal 已暂停，使用 /goal resume 恢复");
     }
 
-    private void handleResume(OutputFormatter out) {
+    private void handleResume(CommandOutput out) {
         if (!running.get()) {
             out.printWarning("当前没有运行中的目标");
             return;
@@ -320,7 +313,7 @@ public class GoalCommandHandler implements CommandHandler {
         out.printSuccess("Goal 已恢复执行");
     }
 
-    private void handleStatus(OutputFormatter out) {
+    private void handleStatus(CommandOutput out) {
         out.println();
         if (!running.get()) {
             out.printInfo("当前没有运行中的目标");
@@ -350,7 +343,7 @@ public class GoalCommandHandler implements CommandHandler {
         out.println();
     }
 
-    private void showHelp(OutputFormatter out) {
+    private void showHelp(CommandOutput out) {
         out.println();
         out.printSuccess("/goal 命令 — Loop Engineering 目标驱动迭代");
         out.println();
@@ -383,9 +376,9 @@ public class GoalCommandHandler implements CommandHandler {
      * 而是尝试把教训固化为 harness 补充层的持久增量。变更经过四条护栏约束，
      * 失败不影响主循环继续推进。
      *
-     * @param workDir                  工作目录
+     * @param workDir                   工作目录
      * @param consecutiveVerifyFailures 当前连续验证失败次数
-     * @param lastVerifyReason         最近一次验证未通过的原因
+     * @param lastVerifyReason          最近一次验证未通过的原因
      */
     private void maybeRefine(Path workDir, int consecutiveVerifyFailures, String lastVerifyReason) {
         if (!refineConfig.isEnabled()) {
@@ -566,32 +559,8 @@ public class GoalCommandHandler implements CommandHandler {
         String branch = worktreeManager.getBranchName(worktreeDir);
         String branchInfo = branch != null ? branch : "(未知分支)";
 
-        // 无论达成与否，先提交 worktree 中的变更，避免未提交修改丢失
-        worktreeManager.commitAll(worktreeDir, "jimi: goal iteration changes");
-
-        if (!satisfied) {
-            return String.format("Goal 未达成，变更保留在 worktree 分支 %s（%s），可人工审查后合并",
-                    branchInfo, worktreeDir);
-        }
-        if (!config.isWorktreeAutoMerge()) {
-            return String.format("目标已达成，变更保留在 worktree 分支 %s（%s），请审查后合并",
-                    branchInfo, worktreeDir);
-        }
-        if (targetBranch == null) {
-            return String.format("目标已达成，但无法确定目标分支，变更保留在分支 %s", branchInfo);
-        }
-
-        WorktreeManager.MergeResult merge = worktreeManager.mergeWorktree(worktreeDir, workDir, targetBranch);
-        if (!merge.isSuccess()) {
-            return String.format("目标已达成，但合并到 %s 失败（%s），变更保留在分支 %s（%s）",
-                    targetBranch, merge.getMessage(), branchInfo, worktreeDir);
-        }
-
-        if (config.isWorktreeAutoCleanup()) {
-            worktreeManager.cleanupWorktree(worktreeDir, workDir);
-            return String.format("目标已达成，变更已合并到 %s，worktree 已清理", targetBranch);
-        }
-        return String.format("目标已达成，变更已合并到 %s，worktree 保留在 %s", targetBranch, worktreeDir);
+        return String.format("%s，变更保留在分支 %s（%s），等待人工审阅；未自动提交或合并",
+                satisfied ? "目标已达成" : "目标未达成", branchInfo, worktreeDir);
     }
 
     /**

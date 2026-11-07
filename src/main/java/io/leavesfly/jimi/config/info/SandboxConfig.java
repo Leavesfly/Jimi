@@ -15,13 +15,13 @@ import java.util.Set;
 
 /**
  * 沙箱配置
- * 
+ * <p>
  * 职责：
  * - 控制工具执行的安全边界
  * - 文件系统访问限制
  * - Shell 命令执行限制
  * - 网络访问限制
- * 
+ * <p>
  * 设计参考 Claude Code 的沙箱机制
  */
 @Data
@@ -29,14 +29,14 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SandboxConfig {
-    
+
     /**
      * 是否启用沙箱
      */
     @JsonProperty("enabled")
     @Builder.Default
     private boolean enabled = false;
-    
+
     /**
      * 沙箱模式
      */
@@ -44,7 +44,7 @@ public class SandboxConfig {
     @NotNull
     @Builder.Default
     private SandboxMode mode = SandboxMode.RESTRICTED;
-    
+
     /**
      * 文件系统配置
      */
@@ -52,7 +52,7 @@ public class SandboxConfig {
     @Valid
     @Builder.Default
     private FilesystemConfig filesystem = new FilesystemConfig();
-    
+
     /**
      * Shell 执行配置
      */
@@ -60,7 +60,7 @@ public class SandboxConfig {
     @Valid
     @Builder.Default
     private ShellConfig shell = new ShellConfig();
-    
+
     /**
      * 网络访问配置
      */
@@ -68,14 +68,14 @@ public class SandboxConfig {
     @Valid
     @Builder.Default
     private NetworkConfig network = new NetworkConfig();
-    
+
     /**
      * 需要审批的操作类型
      */
     @JsonProperty("require_approval_for")
     @Builder.Default
     private Set<String> requireApprovalFor = new HashSet<>();
-    
+
     /**
      * 沙箱模式枚举
      */
@@ -84,18 +84,18 @@ public class SandboxConfig {
          * 严格模式：所有潜在危险操作都需要审批
          */
         STRICT,
-        
+
         /**
          * 受限模式：明确的危险操作需要审批（默认）
          */
         RESTRICTED,
-        
+
         /**
          * 宽松模式：仅记录警告，不拦截
          */
         PERMISSIVE
     }
-    
+
     /**
      * 文件系统配置
      */
@@ -104,28 +104,28 @@ public class SandboxConfig {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class FilesystemConfig {
-        
+
         /**
          * 是否允许在工作区外写入文件
          */
         @JsonProperty("allow_write_outside_workspace")
         @Builder.Default
         private boolean allowWriteOutsideWorkspace = false;
-        
+
         /**
          * 额外允许的写入路径模式（支持 glob）
          */
         @JsonProperty("allowed_write_paths")
         @Builder.Default
         private List<String> allowedWritePaths = new ArrayList<>();
-        
+
         /**
          * 禁止访问的路径模式（支持 glob）
          */
         @JsonProperty("denied_paths")
         @Builder.Default
         private List<String> deniedPaths = new ArrayList<>();
-        
+
         /**
          * 最大文件大小（字节）
          */
@@ -133,7 +133,7 @@ public class SandboxConfig {
         @Builder.Default
         private long maxFileSize = 10 * 1024 * 1024; // 10MB
     }
-    
+
     /**
      * Shell 执行配置
      */
@@ -142,28 +142,28 @@ public class SandboxConfig {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ShellConfig {
-        
+
         /**
          * 是否允许危险命令（不推荐）
          */
         @JsonProperty("allow_dangerous_commands")
         @Builder.Default
         private boolean allowDangerousCommands = false;
-        
+
         /**
          * 危险命令模式列表
          */
         @JsonProperty("dangerous_patterns")
         @Builder.Default
         private List<String> dangerousPatterns = new ArrayList<>();
-        
+
         /**
          * 允许的命令白名单（为空表示不启用白名单）
          */
         @JsonProperty("allowed_commands")
         @Builder.Default
         private List<String> allowedCommands = new ArrayList<>();
-        
+
         /**
          * 最大执行时间（秒）
          */
@@ -171,7 +171,7 @@ public class SandboxConfig {
         @Builder.Default
         private int maxExecutionTime = 300; // 5分钟
     }
-    
+
     /**
      * 网络访问配置
      */
@@ -180,14 +180,14 @@ public class SandboxConfig {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class NetworkConfig {
-        
+
         /**
          * 是否允许外部网络访问
          */
         @JsonProperty("allow_external_access")
         @Builder.Default
         private boolean allowExternalAccess = true;
-        
+
         /**
          * 禁止访问的域名列表
          */

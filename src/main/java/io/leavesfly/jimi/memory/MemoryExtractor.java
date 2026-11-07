@@ -129,8 +129,8 @@ public class MemoryExtractor {
 
         String summary = "Modified " + files.size() + " files: "
                 + files.stream()
-                    .map(this::shortenPath)
-                    .collect(Collectors.joining(", "));
+                .map(this::shortenPath)
+                .collect(Collectors.joining(", "));
         entries.add(summary);
     }
 

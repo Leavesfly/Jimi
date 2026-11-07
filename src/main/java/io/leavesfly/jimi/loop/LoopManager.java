@@ -13,12 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -42,6 +37,12 @@ public class LoopManager {
 
     @Autowired
     private LoopEngineeringConfig config;
+
+    public LoopManager isolated() {
+        LoopManager copy = new LoopManager();
+        copy.config = config;
+        return copy;
+    }
 
     /**
      * 活跃循环表：loopId -> LoopTask
@@ -250,6 +251,17 @@ public class LoopManager {
         }
 
         private void executeIteration() {
+            try {
+                runIteration();
+            } catch (Throwable t) {
+                // scheduleWithFixedDelay 在任务抛出异常后会静默取消后续所有执行，
+                // 而 loops 里仍留有记录，造成 /loop status 显示「运行中」却永不再触发
+                log.error("Loop #{} aborted by unexpected error, auto-stopping", id, t);
+                stopFromInside();
+            }
+        }
+
+        private void runIteration() {
             if (paused.get()) {
                 log.debug("Loop #{} is paused, skipping iteration", id);
                 return;
